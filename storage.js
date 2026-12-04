@@ -69,6 +69,8 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
         ? d.customBoards
         : (Array.isArray(defaults.customBoards) ? defaults.customBoards : []),
       paradeOverrideUntil: Number.isFinite(Number(d.paradeOverrideUntil)) ? Number(d.paradeOverrideUntil) : (defaults.paradeOverrideUntil || 0),
+      onboardingComplete: d.onboardingComplete === true || defaults.onboardingComplete === true,
+      onboardingSkipped: d.onboardingSkipped === true || defaults.onboardingSkipped === true,
       displaySchedule: {
         enabled: false,
         windows: [{ days: [1, 2], start: '19:00', end: '21:30' }],
@@ -327,6 +329,9 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
           };
         });
     }
+
+    if (typeof incoming.onboardingComplete === 'boolean') out.onboardingComplete = incoming.onboardingComplete;
+    if (typeof incoming.onboardingSkipped === 'boolean') out.onboardingSkipped = incoming.onboardingSkipped;
 
     if (incoming.paradeOverrideUntil != null) {
       const n = Number(incoming.paradeOverrideUntil);

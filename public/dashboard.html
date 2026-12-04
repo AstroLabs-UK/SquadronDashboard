@@ -568,6 +568,35 @@
 
   /* Sleep mode: full black cover until woken via /edit PIN */
   /* Full black cover for sleep mode — TV has no touch; wake is HDMI-on or /edit PIN */
+  #onboardGate {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 250000;
+    background: #071525;
+    color: #F4F6F8;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    flex-direction: column;
+    gap: 16px;
+  }
+  #onboardGate.show { display: flex; }
+  #onboardGate h1 { margin: 0; font-size: clamp(18px, 3vw, 28px); color: #fff; }
+  #onboardGate p { margin: 0; max-width: 420px; color: #a8b4c0; font-size: 15px; line-height: 1.45; }
+  #onboardGate .qr-box {
+    padding: 12px;
+    background: #fff;
+    border-radius: 8px;
+    display: inline-flex;
+  }
+  #onboardGate .url {
+    font-size: 13px;
+    color: #7eb6d8;
+    word-break: break-all;
+    max-width: 90vw;
+  }
   #displaySleep {
     display: none;
     position: fixed;
@@ -862,6 +891,14 @@ body.loading-active
 </style>
 </head>
 <body class="loading-active">
+
+<div id="onboardGate" aria-live="polite">
+  <h1>Setup required</h1>
+  <p>Scan this QR code on your phone to finish first-time setup. The room display stays here until setup is complete or skipped.</p>
+  <div class="qr-box" id="onboardQr"></div>
+  <div class="url" id="onboardUrl"></div>
+  <p style="font-size:13px;color:#667788;">Already done? This screen closes automatically.</p>
+</div>
 
 <div id="astroLoad" aria-hidden="true">
   <div class="stage">
@@ -2369,7 +2406,62 @@ async function bootAfterLoading() {
   // Board ready — no automatic sleep; only "Sleep screen" on /edit triggers the fade.
   displayReady = true;
 }
-bootAfterLoading();
+// ---- First-run onboarding gate (QR) — not shown after complete/skip or on upgraded installs ----
+(async function onboardingGate() {
+  const gate = document.getElementById('onboardGate');
+  if (!gate) { bootAfterLoading(); return; }
+
+  async function status() {
+    try {
+      return await (await fetch('/api/onboarding/status', { cache: 'no-store' })).json();
+    } catch (e) {
+      return { done: true };
+    }
+  }
+
+  function showGate(st) {
+    gate.classList.add('show');
+    document.body.classList.remove('loading-active');
+    const loadEl = document.getElementById('astroLoad');
+    if (loadEl) loadEl.style.display = 'none';
+    const url = st.primaryUrl || (st.onboardingUrls && st.onboardingUrls[0]) || '';
+    const urlEl = document.getElementById('onboardUrl');
+    if (urlEl) urlEl.textContent = url || 'Open /onboarding on this network';
+    if (url && typeof makeQr === 'function') {
+      makeQr('onboardQr', url, 200);
+    } else if (url && typeof QRCode !== 'undefined') {
+      const box = document.getElementById('onboardQr');
+      if (box) {
+        box.innerHTML = '';
+        const tmp = document.createElement('div');
+        new QRCode(tmp, { text: url, width: 200, height: 200 });
+        const canvas = tmp.querySelector('canvas');
+        const img = tmp.querySelector('img');
+        if (canvas) box.appendChild(canvas);
+        else if (img) box.appendChild(img);
+      }
+    }
+  }
+
+  let st = await status();
+  if (st && st.done) {
+    bootAfterLoading();
+    return;
+  }
+  showGate(st || {});
+  // Poll until complete/skip then start normal boot
+  const timer = setInterval(async () => {
+    st = await status();
+    if (st && st.done) {
+      clearInterval(timer);
+      gate.classList.remove('show');
+      const loadEl = document.getElementById('astroLoad');
+      if (loadEl) loadEl.style.display = '';
+      document.body.classList.add('loading-active');
+      bootAfterLoading();
+    }
+  }, 2000);
+})();
 
 // ---- Sleep mode (black screen) instead of powering the Pi off ----
 // The room TV is not a touch screen. Wake only when:
