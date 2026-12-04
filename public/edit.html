@@ -1119,7 +1119,7 @@
 </div>
 <label for="leaderboardCsvUrl">Leaderboard CSV</label>
 <input id="leaderboardCsvUrl" placeholder="Google Sheets → Publish to web → CSV" inputmode="url">
-<label class="check"><input type="checkbox" id="showFlightLeaderboard" checked> Show flight leaderboard</label>
+<label class="check"><input type="checkbox" id="showFlightLeaderboard"> Show flight leaderboard</label>
 <label for="eventsSeeMoreUrl">Events QR link</label>
 <input id="eventsSeeMoreUrl" placeholder="Portal events page" inputmode="url">
 <label for="errorReportUrl">Error report link</label>
@@ -1239,6 +1239,14 @@
 <input id="importantInfoTitle" placeholder="IMPORTANT INFORMATION">
 <label for="importantInfoMessage">Message</label>
 <textarea id="importantInfoMessage" rows="2" placeholder="Banner text"></textarea>
+
+<h2>Custom board</h2>
+<p class="hint">A rotating panel with your own heading and text. Text scales to fill the panel on the room screen.</p>
+<label class="check"><input type="checkbox" id="customBoardEnabled"> Show custom board on display</label>
+<label for="customBoardHeading">Heading</label>
+<input id="customBoardHeading" placeholder="e.g. Notice / Orders of the Day" maxlength="120">
+<label for="customBoardText">Text</label>
+<textarea id="customBoardText" rows="5" placeholder="Write the message that should appear on the room screen. It will grow or shrink to fit the panel."></textarea>
 
 <div class="split-eu">
   <section>
@@ -2688,7 +2696,7 @@ function collectPayload() {
       lon: parseFloat(document.getElementById('lon').value)
     },
     leaderboardCsvUrl: document.getElementById('leaderboardCsvUrl').value,
-    showFlightLeaderboard: document.getElementById('showFlightLeaderboard').checked,
+    showFlightLeaderboard: !!document.getElementById('showFlightLeaderboard').checked,
     eventsSeeMoreUrl: document.getElementById('eventsSeeMoreUrl').value,
     errorReportUrl: document.getElementById('errorReportUrl').value,
     calendarTimezone: document.getElementById('calendarTimezone').value,
@@ -2718,6 +2726,11 @@ function collectPayload() {
       enabled: document.getElementById('importantInfoEnabled').checked,
       title: document.getElementById('importantInfoTitle').value,
       message: document.getElementById('importantInfoMessage').value
+    },
+    customBoard: {
+      enabled: document.getElementById('customBoardEnabled').checked,
+      heading: document.getElementById('customBoardHeading').value,
+      text: document.getElementById('customBoardText').value
     },
     events: [...document.querySelectorAll('#eventsContainer .event-row')].map(r => ({
       title: r.querySelector('.ev-title').value,
@@ -2831,7 +2844,7 @@ async function load() {
   document.getElementById('lat').value = data.location.lat;
   document.getElementById('lon').value = data.location.lon;
   document.getElementById('leaderboardCsvUrl').value = data.leaderboardCsvUrl || '';
-  document.getElementById('showFlightLeaderboard').checked = data.showFlightLeaderboard !== false;
+  document.getElementById('showFlightLeaderboard').checked = !!data.showFlightLeaderboard;
   document.getElementById('eventsSeeMoreUrl').value = data.eventsSeeMoreUrl || '';
   document.getElementById('errorReportUrl').value = data.errorReportUrl || '';
   // linked calendars (passwords come back masked); UI-only fields start empty
@@ -2862,6 +2875,10 @@ async function load() {
   document.getElementById('importantInfoEnabled').checked = !!info.enabled;
   document.getElementById('importantInfoTitle').value = info.title || '';
   document.getElementById('importantInfoMessage').value = info.message || '';
+  const cb = data.customBoard || {};
+  document.getElementById('customBoardEnabled').checked = !!cb.enabled;
+  document.getElementById('customBoardHeading').value = cb.heading || '';
+  document.getElementById('customBoardText').value = cb.text || '';
   const ec = document.getElementById('eventsContainer'); ec.innerHTML = '';
   (data.events || []).forEach(e => ec.appendChild(eventRow(e)));
   const uc = document.getElementById('uniformContainer'); uc.innerHTML = '';

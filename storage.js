@@ -63,6 +63,7 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       ...d,
       location: { ...defaults.location, ...(d.location && typeof d.location === 'object' ? d.location : {}) },
       importantInfo: { ...defaults.importantInfo, ...(d.importantInfo && typeof d.importantInfo === 'object' ? d.importantInfo : {}) },
+      customBoard: { ...(defaults.customBoard || { enabled: false, heading: '', text: '' }), ...(d.customBoard && typeof d.customBoard === 'object' ? d.customBoard : {}) },
       widgets: { ...defaults.widgets, ...(d.widgets && typeof d.widgets === 'object' ? d.widgets : {}) },
       uniform: { ...defaults.uniform, ...(d.uniform && typeof d.uniform === 'object' ? d.uniform : {}) },
       customWidgets: Array.isArray(d.customWidgets) ? d.customWidgets : defaults.customWidgets,
@@ -264,6 +265,16 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       if (isStr(info.title)) next.title = info.title;
       if (isStr(info.message)) next.message = info.message;
       out.importantInfo = next;
+    }
+
+    // Custom text board (heading + body that scales to fit the rotating pane)
+    const board = incoming.customBoard;
+    if (board && typeof board === 'object') {
+      const next = { ...(current.customBoard || { enabled: false, heading: '', text: '' }) };
+      if (typeof board.enabled === 'boolean') next.enabled = board.enabled;
+      if (isStr(board.heading)) next.heading = board.heading.slice(0, 120);
+      if (isStr(board.text)) next.text = board.text.slice(0, 4000);
+      out.customBoard = next;
     }
 
     // Which built-in widgets appear in the carousel

@@ -49,7 +49,7 @@ const DEFAULT_DATA = {
   squadronName: "Your Squadron Name",
   location: { name: "Your Town", lat: 51.5074, lon: -0.1278 },
   leaderboardCsvUrl: "",
-  showFlightLeaderboard: true,
+  showFlightLeaderboard: false,
   eventsSeeMoreUrl: "https://cadets.bader.mod.uk/events",
   // Calendar: ICS URL (Google/Outlook/iCloud) OR built-in TimeTree login
   icsUrl: "",
@@ -73,6 +73,7 @@ const DEFAULT_DATA = {
   weatherEmbedCode: "",
   // News panel is always the scraped BBC News feed (no embed code).
   importantInfo: { enabled: false, title: "IMPORTANT INFORMATION", message: "" },
+  customBoard: { enabled: false, heading: "", text: "" },
   widgets: { leaderboard: true, news: true, events: true, instagram: true, uniform: true, chainOfCommand: false },
   customWidgets: [],
   layout: "auto",
