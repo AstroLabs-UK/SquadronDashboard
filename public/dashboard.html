@@ -4,22 +4,6 @@
 <meta charset="UTF-8">
 <title>Squadron Dashboard</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>
-// If an update is applying, hold on /updating before the Astro Labs boot sequence.
-(function () {
-  try {
-    var x = new XMLHttpRequest();
-    x.open('GET', '/api/update/status', false); // sync on purpose — block paint until we know
-    x.send(null);
-    if (x.status === 200) {
-      var s = JSON.parse(x.responseText || '{}');
-      if (s && (s.state === 'running' || s.state === 'requested')) {
-        location.replace('/updating');
-      }
-    }
-  } catch (e) { /* offline / first boot — continue normally */ }
-})();
-</script>
 <script src="/vendor/qrcode.min.js"></script>
 <style>
   :root {
@@ -140,9 +124,42 @@
     text-overflow: ellipsis;
   }
   header .clock-block { flex-shrink: 0; }
-  .clockbox { text-align: right; }
+  .header-right {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 0;
+  }
+  .clockbox { text-align: right; flex-shrink: 0; }
   #clock { font-size: 32px; font-weight: 700; letter-spacing: 0.02em; }
   #date { font-size: 13px; color: var(--light-blue); text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+
+  /* While a GitHub update is applying: keep the full dashboard, show a small spinner
+     top-right of the header, and squeeze logo + clock by ~5% so they are not hard against the edge. */
+  #updateSpinner {
+    display: none;
+    width: 22px;
+    height: 22px;
+    margin-left: 12px;
+    border: 2.5px solid rgba(255,255,255,0.28);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: updateSpin 0.8s linear infinite;
+    flex-shrink: 0;
+  }
+  body.updating #updateSpinner { display: block; }
+  @keyframes updateSpin { to { transform: rotate(360deg); } }
+  body.updating header {
+    padding-left: calc(16px + 2.5vw);
+    padding-right: calc(16px + 2.5vw);
+  }
+  body.updating .roundel,
+  body.updating #unitLogo {
+    height: 46px;
+    max-width: min(40vw, 266px);
+  }
+  body.updating #clock { font-size: 30px; }
+  body.updating .brand-text h1 { font-size: clamp(13px, 2.1vw, 23px); }
 
   main {
     display: grid;
@@ -479,6 +496,42 @@
 
   #noWidgetsPane { align-items: center; justify-content: center; text-align: center; color: var(--muted); font-size: 16px; }
 
+  /* Custom text board: heading + body that scales to fill the rotating pane */
+  #customBoardPane {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 8px 12px;
+    overflow: hidden;
+  }
+  #customBoardPane .cb-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    overflow: hidden;
+  }
+  #customBoardHeading {
+    margin: 0 0 12px 0;
+    font-weight: 700;
+    color: var(--raf-navy);
+    line-height: 1.15;
+    max-width: 100%;
+    word-wrap: break-word;
+  }
+  #customBoardText {
+    margin: 0;
+    color: var(--deep-navy);
+    line-height: 1.35;
+    max-width: 100%;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+
   /* Sleep mode: full black cover until woken via /edit PIN */
   /* Full black cover for sleep mode — TV has no touch; wake is HDMI-on or /edit PIN */
   #displaySleep {
@@ -777,9 +830,12 @@ body.loading-active
       <img class="roundel" id="unitLogo" src="/theme-logo" alt="Unit crest">
       <div class="brand-text"><h1 id="squadronName">Your Squadron</h1></div>
     </div>
-    <div class="clockbox">
-      <div id="clock">--:--</div>
-      <div id="date"></div>
+    <div class="header-right">
+      <div class="clockbox">
+        <div id="clock">--:--</div>
+        <div id="date"></div>
+      </div>
+      <div id="updateSpinner" aria-hidden="true" title="Updating…"></div>
     </div>
   </header>
   <script>
@@ -862,6 +918,13 @@ body.loading-active
 
       <div class="rotate-pane" id="cocPane">
         <div id="cocTree"></div>
+      </div>
+
+      <div class="rotate-pane" id="customBoardPane">
+        <div class="cb-inner">
+          <h3 id="customBoardHeading"></h3>
+          <p id="customBoardText"></p>
+        </div>
       </div>
 
       <div class="rotate-pane" id="noWidgetsPane">
@@ -1046,7 +1109,7 @@ let sleepTimer = null;
 let sleepActive = false;
 let lastWakeId = null;
 let lastSleepId = null;
-let showFlightLeaderboard = true;
+let showFlightLeaderboard = false;
 let latestUniform = { thisWeek: [], nextWeek: [] };
 let eventsLoaded = false;
 let customWidgets = [];              // extra embed widgets from /edit
@@ -1054,6 +1117,7 @@ const customMounted = {};            // widget id -> embed code currently mounte
 let weatherEmbedCodeSetting = '';
 let currentBannerMessage = null;
 let latestChainOfCommand = { people: [] };
+let customBoard = { enabled: false, heading: '', text: '' };
 
 // Snapshot each rotating pane's original markup so it can be restored after an
 // error state (showError fully replaces a pane's contents with an error box).
@@ -1505,7 +1569,7 @@ function applyWidgetSettings(data) {
     uniform: f.uniform !== false,
     chainOfCommand: !!f.chainOfCommand
   };
-  showFlightLeaderboard = data.showFlightLeaderboard !== false;
+  showFlightLeaderboard = !!data.showFlightLeaderboard;
   if (widgetFlags.leaderboard && !prev.leaderboard) loadLeaderboard();
   else if (widgetFlags.leaderboard) renderLeaderboardFromCache();
 
@@ -1528,6 +1592,15 @@ function applyWidgetSettings(data) {
   const coc = data.chainOfCommand && Array.isArray(data.chainOfCommand.people) ? data.chainOfCommand.people : [];
   latestChainOfCommand = { people: coc };
   if (widgetFlags.chainOfCommand) renderChainOfCommand();
+
+  // Custom text board
+  const cb = data.customBoard && typeof data.customBoard === 'object' ? data.customBoard : {};
+  customBoard = {
+    enabled: !!cb.enabled,
+    heading: (cb.heading || '').trim(),
+    text: (cb.text || '').trim()
+  };
+  renderCustomBoard();
 
   syncCustomPanes(data.customWidgets);
 }
@@ -2292,16 +2365,65 @@ async function checkForRestart() {
 checkForRestart();
 setInterval(checkForRestart, 3 * 1000);
 
-// Leave the room screen for the holding page if an update starts while we're up
+// While a GitHub update runs, keep the dashboard UI and show a spinner in the header
 async function watchForUpdate() {
   try {
     const st = await (await fetch('/api/update/status', { cache: 'no-store' })).json();
-    if (st && (st.state === 'running' || st.state === 'requested')) {
-      location.replace('/updating');
-    }
-  } catch (e) { /* ignore */ }
+    const busy = !!(st && (st.state === 'running' || st.state === 'requested'));
+    document.body.classList.toggle('updating', busy);
+  } catch (e) {
+    // Network blip mid-update is normal; leave the spinner as-is until we hear again
+  }
 }
 setInterval(watchForUpdate, 5 * 1000);
+// Check once soon after load in case an update is already in progress
+setTimeout(watchForUpdate, 800);
+
+// ---- Custom text board: heading + body that scale to fit the pane ----
+function renderCustomBoard() {
+  const h = document.getElementById('customBoardHeading');
+  const t = document.getElementById('customBoardText');
+  if (!h || !t) return;
+  h.textContent = customBoard.heading || '';
+  t.textContent = customBoard.text || '';
+  h.style.display = customBoard.heading ? '' : 'none';
+  t.style.display = customBoard.text ? '' : 'none';
+  // Fit after the pane is laid out; also on next frame and after a short delay
+  requestAnimationFrame(() => {
+    fitCustomBoardText();
+    setTimeout(fitCustomBoardText, 80);
+  });
+}
+
+function fitCustomBoardText() {
+  const pane = document.getElementById('customBoardPane');
+  const inner = pane && pane.querySelector('.cb-inner');
+  const h = document.getElementById('customBoardHeading');
+  const t = document.getElementById('customBoardText');
+  if (!pane || !inner || !h || !t) return;
+  if (!customBoard.enabled || (!customBoard.heading && !customBoard.text)) return;
+
+  const maxH = Math.max(40, pane.clientHeight - 16);
+  const maxW = Math.max(40, pane.clientWidth - 24);
+
+  // Binary-search a shared scale for heading + body so both fit without scrolling
+  let lo = 10, hi = 96;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) / 2;
+    h.style.fontSize = Math.round(mid * 1.15) + 'px';
+    t.style.fontSize = Math.round(mid) + 'px';
+    if (inner.scrollHeight <= maxH + 1 && inner.scrollWidth <= maxW + 1) lo = mid;
+    else hi = mid;
+  }
+  const size = Math.floor(lo);
+  h.style.fontSize = Math.round(size * 1.15) + 'px';
+  t.style.fontSize = size + 'px';
+}
+
+// Re-fit when the custom board becomes the active pane or the window resizes
+window.addEventListener('resize', () => {
+  if (panes[paneIndex] && panes[paneIndex].id === 'customBoardPane') fitCustomBoardText();
+});
 
 // ---- Carousel: rotates through the widgets that are ticked on /edit, every 10s ----
 // Order: Leaderboard, News, Events, Uniform, Instagram, then the extra embed widgets in the order
@@ -2319,6 +2441,9 @@ function computePanes() {
   if (widgetFlags.uniform && hasUniform()) list.push({ id: 'uniformPane', title: 'Uniform' });
   if (widgetFlags.instagram && lastInstagramEmbedCode) list.push({ id: 'socialsPane', title: 'Follow Us' });
   if (widgetFlags.chainOfCommand) list.push({ id: 'cocPane', title: 'Chain of Command' });
+  if (customBoard.enabled && (customBoard.heading || customBoard.text)) {
+    list.push({ id: 'customBoardPane', title: customBoard.heading || 'Notice' });
+  }
   customWidgets.forEach(w => {
     if (w.enabled && (w.embedCode || '').trim()) {
       list.push({ id: 'cw-' + w.id, title: (w.title || '').trim() || (w.name || '').trim() || 'Widget' });
@@ -2392,6 +2517,9 @@ function showPane(i) {
   if (p.id === 'cocPane') scheduleCocLayout();
   if (p.id === 'lbPane') startLeaderboardScroll();
   else stopLeaderboardScroll();
+  if (p.id === 'customBoardPane') {
+    requestAnimationFrame(() => { fitCustomBoardText(); setTimeout(fitCustomBoardText, 50); });
+  }
 }
 
 // Non-events panes get 10s. Events timing is driven by startEventsRotation (scroll + holds).

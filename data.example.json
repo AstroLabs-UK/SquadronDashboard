@@ -7,7 +7,7 @@
     "lon": -0.1278
   },
   "leaderboardCsvUrl": "",
-  "showFlightLeaderboard": true,
+  "showFlightLeaderboard": false,
   "eventsSeeMoreUrl": "https://cadets.bader.mod.uk/events",
   "errorReportUrl": "",
   "autoShutdownMinutes": 150,
@@ -22,6 +22,11 @@
     "enabled": false,
     "title": "IMPORTANT INFORMATION",
     "message": ""
+  },
+  "customBoard": {
+    "enabled": false,
+    "heading": "",
+    "text": ""
   },
   "widgets": {
     "leaderboard": true,

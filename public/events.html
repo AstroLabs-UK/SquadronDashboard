@@ -171,6 +171,14 @@
   <label for="importantInfoMessage">Message</label>
   <textarea id="importantInfoMessage" rows="2" placeholder="Banner text"></textarea>
 
+  <h2>Custom board</h2>
+  <p class="hint">A rotating panel with your own heading and text. Text scales to fill the panel on the room screen.</p>
+  <label class="check"><input type="checkbox" id="customBoardEnabled"> Show custom board on display</label>
+  <label for="customBoardHeading">Heading</label>
+  <input id="customBoardHeading" placeholder="e.g. Notice / Orders of the Day" maxlength="120">
+  <label for="customBoardText">Text</label>
+  <textarea id="customBoardText" rows="5" placeholder="Write the message that should appear on the room screen. It will grow or shrink to fit the panel."></textarea>
+
   <h2>Events</h2>
   <p class="hint">These show on the room screen. Add a link if you want a QR code next to that event (sign-up form, orders, map, etc.).</p>
   <div id="eventsContainer"></div>
@@ -257,6 +265,11 @@ function collectPayload() {
       title: document.getElementById('importantInfoTitle').value,
       message: document.getElementById('importantInfoMessage').value
     },
+    customBoard: {
+      enabled: document.getElementById('customBoardEnabled').checked,
+      heading: document.getElementById('customBoardHeading').value,
+      text: document.getElementById('customBoardText').value
+    },
     events: [...document.querySelectorAll('#eventsContainer .event-row')].map(r => ({
       title: r.querySelector('.ev-title').value,
       date: r.querySelector('.ev-date').value,
@@ -265,7 +278,7 @@ function collectPayload() {
       hideAfter: r.querySelector('.ev-hide').value
     })),
     uniform: {
-      items: [...document.querySelectorAll('#uniformContainer .event-row')].map(r => ({
+      items: [...document.querySelectorAll('#uniformContainer .uniform-row')].map(r => ({
         date: r.querySelector('.un-date').value,
         title: r.querySelector('.un-title').value,
         uniform: r.querySelector('.un-uniform').value
@@ -297,6 +310,10 @@ async function load() {
   document.getElementById('importantInfoEnabled').checked = !!info.enabled;
   document.getElementById('importantInfoTitle').value = info.title || '';
   document.getElementById('importantInfoMessage').value = info.message || '';
+  const cb = data.customBoard || {};
+  document.getElementById('customBoardEnabled').checked = !!cb.enabled;
+  document.getElementById('customBoardHeading').value = cb.heading || '';
+  document.getElementById('customBoardText').value = cb.text || '';
   const ec = document.getElementById('eventsContainer');
   ec.innerHTML = '';
   (data.events || []).forEach(e => ec.appendChild(eventRow(e)));
