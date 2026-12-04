@@ -583,16 +583,89 @@
     gap: 16px;
   }
   #onboardGate.show { display: flex; }
-  #onboardGate h1 { margin: 0; font-size: clamp(18px, 3vw, 28px); color: #fff; }
-  #onboardGate p { margin: 0; max-width: 420px; color: #a8b4c0; font-size: 15px; line-height: 1.45; }
+  #onboardGate h1 {
+    margin: 0;
+    font-size: clamp(22px, 4vw, 36px);
+    color: #fff;
+    font-weight: 800;
+  }
+  #onboardGate .lead {
+    margin: 0;
+    max-width: 640px;
+    color: #c5d0db;
+    font-size: clamp(15px, 2.2vw, 18px);
+    line-height: 1.4;
+  }
+  #onboardGate .steps {
+    list-style: none;
+    margin: 4px 0 0;
+    padding: 0;
+    max-width: min(720px, 94vw);
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #onboardGate .steps li {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #0d1c2c;
+    border: 1px solid #2a3f55;
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  #onboardGate .steps .num {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #0066A1;
+    color: #fff;
+    font-weight: 800;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #onboardGate .steps .body { flex: 1; min-width: 0; }
+  #onboardGate .steps strong {
+    display: block;
+    font-size: clamp(16px, 2.4vw, 20px);
+    color: #fff;
+    margin-bottom: 4px;
+  }
+  #onboardGate .steps span {
+    display: block;
+    font-size: clamp(14px, 2vw, 17px);
+    color: #a8b4c0;
+    line-height: 1.4;
+  }
+  #onboardGate .warn {
+    max-width: min(720px, 94vw);
+    margin: 0;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #3a2208;
+    border: 2px solid #e6a23c;
+    color: #ffe6b8;
+    font-size: clamp(15px, 2.3vw, 19px);
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  #onboardGate .warn em {
+    font-style: normal;
+    color: #fff;
+    text-decoration: underline;
+  }
   #onboardGate .qr-box {
-    padding: 12px;
+    padding: 14px;
     background: #fff;
-    border-radius: 8px;
+    border-radius: 10px;
     display: inline-flex;
   }
   #onboardGate .url {
-    font-size: 13px;
+    font-size: clamp(13px, 1.8vw, 15px);
     color: #7eb6d8;
     word-break: break-all;
     max-width: 90vw;
@@ -894,10 +967,33 @@ body.loading-active
 
 <div id="onboardGate" aria-live="polite">
   <h1>Setup required</h1>
-  <p>Scan this QR code on your phone to finish first-time setup. The room display stays here until setup is complete or skipped.</p>
+  <p class="lead">Use your phone. This screen stays up until setup is finished or skipped.</p>
+  <ol class="steps">
+    <li>
+      <span class="num">1</span>
+      <div class="body">
+        <strong>Scan the QR code</strong>
+        <span>Open the camera app and scan the code below (or type the link under it).</span>
+      </div>
+    </li>
+    <li>
+      <span class="num">2</span>
+      <div class="body">
+        <strong>Tap Advanced, then Continue</strong>
+        <span>Your phone may show a security warning because this is a local device address. That is normal. Tap <em>Advanced</em> → <em>Continue</em> / <em>Proceed</em> to open setup.</span>
+      </div>
+    </li>
+    <li>
+      <span class="num">3</span>
+      <div class="body">
+        <strong>Fill out onboarding</strong>
+        <span>Follow the steps on your phone. When you finish (or skip), this room screen starts the normal dashboard by itself.</span>
+      </div>
+    </li>
+  </ol>
+  <p class="warn">Security warning on your phone? Click <em>Advanced</em> then <em>Continue / Proceed to site</em> — this is expected for a local squadron display.</p>
   <div class="qr-box" id="onboardQr"></div>
   <div class="url" id="onboardUrl"></div>
-  <p style="font-size:13px;color:#667788;">Already done? This screen closes automatically.</p>
 </div>
 
 <div id="astroLoad" aria-hidden="true">
