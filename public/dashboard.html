@@ -2359,6 +2359,16 @@ async function bootAfterLoading() {
   setInterval(loadLeaderboard, 5 * 60 * 1000);
   setInterval(loadNews, 10 * 60 * 1000);
   setInterval(loadSettings, 15 * 1000); // checks for edits made on /edit every 15 seconds
+
+  // Board is visible under / after the blackout fade. Only then may schedule sleep run.
+  displayReady = true;
+  if (pendingScheduleSleep) {
+    pendingScheduleSleep = false;
+    // Short grace so the dashboard is actually seen before sleep (outside on-hours)
+    setTimeout(() => {
+      if (!sleepActive && displayReady) enterDisplaySleep();
+    }, 2500);
+  }
 }
 bootAfterLoading();
 
@@ -2367,6 +2377,9 @@ bootAfterLoading();
 //   - the server bumps wake (HDMI output goes connected, or PIN on /edit /events)
 //   - checked via /api/boot below
 let sleepFadeTimer = null;
+let displayReady = false;          // true only after loading finishes and the board is shown
+let pendingScheduleSleep = false;  // schedule said "off" before the board was ready
+
 function enterDisplaySleep() {
   if (autoShutdownMode !== 'sleep') return;
   if (sleepActive) return;
@@ -2374,35 +2387,48 @@ function enterDisplaySleep() {
   const el = document.getElementById('displaySleep');
   const logo = document.getElementById('sleepLogo');
   if (!el) return;
-  // Black cover goes up first so the room never sees a frozen/half-drawn frame.
+  // 1) Black cover first — never leave a half-drawn UI on screen
   el.classList.add('on');
-  if (logo) {
-    logo.classList.remove('show', 'fade-out');
-    // Prefer the unit loading logo when available
-    try {
-      const img = logo.querySelector('img');
-      if (img && window.__loadingLogoSrc) img.src = window.__loadingLogoSrc;
-    } catch (e) { /* keep default */ }
-    if (sleepFadeTimer) clearTimeout(sleepFadeTimer);
-    // Fade logo in, then out; leave pure black
-    requestAnimationFrame(() => {
-      logo.classList.add('show');
+  if (!logo) return;
+  logo.classList.remove('show', 'fade-out');
+  logo.style.transition = 'none';
+  logo.style.opacity = '0';
+  try {
+    const img = logo.querySelector('img');
+    if (img && window.__loadingLogoSrc) img.src = window.__loadingLogoSrc;
+  } catch (e) { /* keep default */ }
+  if (sleepFadeTimer) clearTimeout(sleepFadeTimer);
+  void logo.offsetWidth;
+  // 2) Logo appears (same feel as the end of the loading sequence), then 3) fades away
+  requestAnimationFrame(() => {
+    logo.style.transition = 'opacity 0.9s ease';
+    logo.classList.add('show');
+    logo.style.opacity = '1';
+    sleepFadeTimer = setTimeout(() => {
+      // brief hold like the loading end pulse, then fade out
+      logo.style.transition = 'opacity 1.25s ease';
+      logo.classList.add('fade-out');
+      logo.style.opacity = '0';
       sleepFadeTimer = setTimeout(() => {
-        logo.classList.add('fade-out');
-        sleepFadeTimer = setTimeout(() => {
-          logo.classList.remove('show', 'fade-out');
-          sleepFadeTimer = null;
-        }, 1500);
-      }, 1600);
-    });
-  }
+        logo.classList.remove('show', 'fade-out');
+        logo.style.opacity = '';
+        logo.style.transition = '';
+        sleepFadeTimer = null;
+      }, 1400);
+    }, 1600);
+  });
 }
 function exitDisplaySleep() {
   sleepActive = false;
+  pendingScheduleSleep = false;
   if (sleepFadeTimer) { clearTimeout(sleepFadeTimer); sleepFadeTimer = null; }
   const el = document.getElementById('displaySleep');
   const logo = document.getElementById('sleepLogo');
-  if (logo) logo.classList.remove('show', 'fade-out');
+  if (logo) {
+    logo.classList.remove('show', 'fade-out');
+    logo.style.opacity = '';
+    logo.style.transition = '';
+  }
   if (el) el.classList.remove('on');
   scheduleDisplaySleep();
 }
@@ -2412,7 +2438,11 @@ function scheduleDisplaySleep() {
     sleepActive = false;
     const el = document.getElementById('displaySleep');
     const logo = document.getElementById('sleepLogo');
-    if (logo) logo.classList.remove('show', 'fade-out');
+    if (logo) {
+      logo.classList.remove('show', 'fade-out');
+      logo.style.opacity = '';
+      logo.style.transition = '';
+    }
     if (el) el.classList.remove('on');
     return;
   }
@@ -2451,27 +2481,30 @@ async function checkForRestart() {
         exitDisplaySleep();
       }
     }
-    // /events or /edit "Sleep screen" / restart bumps sleep — black cover is instant
+    // /edit "Sleep screen" / restart bumps sleep — only after the board has finished loading
     if (b.sleep != null) {
       if (lastSleepId === null) lastSleepId = b.sleep;
       else if (b.sleep !== lastSleepId) {
         lastSleepId = b.sleep;
-        enterDisplaySleep();
+        if (displayReady) enterDisplaySleep();
+        else pendingScheduleSleep = true;
       }
     }
-    // Weekly schedule from the server (on-hours vs sleep)
+    // Weekly schedule: never interrupt the loading animation; apply after the board is ready
     if (typeof b.scheduleOn === 'boolean') {
       if (b.scheduleOn) {
+        pendingScheduleSleep = false;
         if (sleepActive) exitDisplaySleep();
       } else if (!sleepActive) {
-        enterDisplaySleep();
+        if (displayReady) enterDisplaySleep();
+        else pendingScheduleSleep = true;
       }
     }
     showNotice(b.notice);
   } catch (e) {
-    // Server restarting / offline — go black immediately so the TV never shows a hung UI
+    // Server restarting / offline — go black only once the board has already been shown
     bootFailStreak++;
-    if (bootFailStreak >= 1) enterDisplaySleep();
+    if (displayReady && bootFailStreak >= 2) enterDisplaySleep();
   }
 }
 checkForRestart();

@@ -15,6 +15,7 @@ const { checkAndUpdate } = require('../autoUpdate');
 
 const cwd = path.join(__dirname, '..');
 const dataDir = process.env.DATA_DIR || path.join(cwd, 'data');
+const ORIGIN = 'https://github.com/AstroLabs-UK/SquadronDashboard.git';
 
 // Written synchronously: on Windows, process.exit() can cut off buffered output when stdout is a
 // pipe (which is what PowerShell uses inside a function), and the result line went missing.
@@ -35,8 +36,36 @@ function codeForResult(r) {
   }
 }
 
+/** Zip installs have no .git — link to GitHub so --update works. */
+async function ensureGitCheckout() {
+  if (fs.existsSync(path.join(cwd, '.git'))) return true;
+  say('This folder is not a git checkout. Linking to GitHub so updates work…');
+  let r = await git(['init'], { cwd });
+  if (!r.ok) { say('git init failed: ' + (r.err || r.out)); return false; }
+  await git(['remote', 'remove', 'origin'], { cwd });
+  r = await git(['remote', 'add', 'origin', ORIGIN], { cwd });
+  if (!r.ok) {
+    r = await git(['remote', 'set-url', 'origin', ORIGIN], { cwd });
+  }
+  if (!r.ok) { say('Could not set origin remote'); return false; }
+  say('Fetching origin…');
+  r = await git(['fetch', '--tags', 'origin'], { cwd, timeout: 120000 });
+  if (!r.ok) { say('Could not reach GitHub'); return false; }
+  r = await git(['checkout', '-B', 'Stable', 'origin/Stable'], { cwd });
+  if (!r.ok) r = await git(['checkout', '-B', 'main', 'origin/main'], { cwd });
+  if (!r.ok) {
+    say('Could not check out Stable/main from origin');
+    return false;
+  }
+  say('Linked to GitHub (Stable).');
+  return true;
+}
+
 async function check() {
-  if (!fs.existsSync(path.join(cwd, '.git'))) { say('Not a git repository: ' + cwd); return 3; }
+  if (!fs.existsSync(path.join(cwd, '.git'))) {
+    const ok = await ensureGitCheckout();
+    if (!ok) return 3;
+  }
   say('Fetching from GitHub...');
   if (!(await release.fetchRemote(cwd))) { say('Could not reach GitHub'); return 1; }
   const target = await release.resolveTarget({ cwd, dataDir });
@@ -54,6 +83,10 @@ async function check() {
 }
 
 async function update(force) {
+  if (!fs.existsSync(path.join(cwd, '.git'))) {
+    const ok = await ensureGitCheckout();
+    if (!ok) return 3;
+  }
   say(force ? 'Forcing an update...' : 'Checking for an update...');
   const r = await checkAndUpdate({ cwd, dataDir, force });
   say('[update] ' + (r.label ? r.label + ': ' : '') + r.reason + (r.detail ? ' - ' + r.detail : ''));

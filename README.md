@@ -13,16 +13,27 @@ Clock, weather, BBC news, individual and flight leaderboard, events, uniform of 
 
 ## Quick start (Raspberry Pi)
 
-On a Pi with network access:
+**One line** — clone (if needed), install, enable on boot, start now:
 
 ```bash
-# Download then run (recommended — shows the first-time menu)
+curl -fsSL https://raw.githubusercontent.com/AstroLabs-UK/SquadronDashboard/refs/heads/Stable/install.sh | bash
+```
+
+**One line + Chromium kiosk** (desktop packages + browser autostart on login):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AstroLabs-UK/SquadronDashboard/refs/heads/Stable/install.sh | INSTALL_KIOSK=1 bash
+```
+
+Optional PIN: `curl -fsSL …/install.sh | EDIT_PIN='1234' bash`
+
+For the interactive menu (theme / PIN questions), download first so a terminal is attached:
+
+```bash
 curl -fsSL https://raw.githubusercontent.com/AstroLabs-UK/SquadronDashboard/refs/heads/Stable/install.sh -o install.sh
 bash install.sh
 sudo reboot
 ```
-
-Piping straight into `bash` (`curl … | bash`) skips the menu because there is no interactive terminal. Use the two-line form above for questions, or `INSTALL_NONINTERACTIVE=1 bash install.sh` for defaults.
 
 Or from a clone:
 
