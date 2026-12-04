@@ -52,13 +52,19 @@ async function resetHard(cwd, sha) {
   return r;
 }
 
-function writeStatus(dataDir, state, message) {
+function writeStatus(dataDir, state, message, extra = {}) {
   try {
     if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true });
+    let prevForce = false;
+    try {
+      const prev = JSON.parse(fs.readFileSync(path.join(dataDir, 'update-status.json'), 'utf8'));
+      prevForce = !!(prev && prev.force);
+    } catch (e) { /* ignore */ }
     const payload = JSON.stringify({
       state,
       message: String(message || '').slice(0, 500),
-      time: Math.floor(Date.now() / 1000)
+      time: Math.floor(Date.now() / 1000),
+      force: extra.force != null ? !!extra.force : prevForce
     });
     const file = path.join(dataDir, 'update-status.json');
     const tmp = file + '.tmp';

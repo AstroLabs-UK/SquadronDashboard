@@ -1071,6 +1071,42 @@
   }
   #pinReauthModal .err { color: var(--raf-red, #C8102E); font-size: 13px; min-height: 1.2em; margin-bottom: 8px; }
   #pinReauthModal .actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* Grouped settings: collapse long pages into dropdown sections */
+  details.settings-group {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 14px 0;
+    padding: 0 14px 12px;
+  }
+  details.settings-group > summary {
+    cursor: pointer;
+    list-style: none;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--raf-navy);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 14px 4px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  details.settings-group > summary::-webkit-details-marker { display: none; }
+  details.settings-group > summary::before {
+    content: '▸';
+    display: inline-block;
+    transition: transform 0.15s ease;
+    color: var(--raf-blue);
+  }
+  details.settings-group[open] > summary::before { transform: rotate(90deg); }
+  details.settings-group > summary + * { margin-top: 4px; }
+  .day-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .day-chips label.check { margin: 0; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 13px; }
+  #meshPeers { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 8px; }
+  #meshPeers .peer { padding: 6px 0; border-bottom: 1px solid var(--border); }
+  #meshPeers .peer:last-child { border-bottom: none; }
 </style>
 </head>
 <body>
@@ -1142,11 +1178,44 @@
   <input type="checkbox" id="autoShutdownPoweroff">
   Also shut down the computer
 </label>
-<p class="hint">By default the room screen goes black after the timer. Wake by powering the TV on (HDMI connect) or by opening /edit or /events and entering the PIN. Tick the box if the Pi should power off instead (timer set at boot).</p>
+<p class="hint">Default is <strong>sleep</strong> (black screen), not full shutdown. Wake by powering the TV on (HDMI) or opening /edit or /events with the PIN. Tick the box only if the Pi should power off instead.</p>
+
+<label class="check" style="margin-top:14px;">
+  <input type="checkbox" id="displayScheduleEnabled" checked>
+  Use weekly on-hours schedule
+</label>
+<p class="hint">When enabled, the room screen is awake only during the windows below and sleeps the rest of the time. Default after update: Monday &amp; Tuesday 19:00–21:30.</p>
+<div id="scheduleWindows">
+  <div class="grid cols-2">
+    <div>
+      <label for="schedStart">On from</label>
+      <input id="schedStart" type="time" value="19:00">
+    </div>
+    <div>
+      <label for="schedEnd">Until</label>
+      <input id="schedEnd" type="time" value="21:30">
+    </div>
+  </div>
+  <label>Days</label>
+  <div class="day-chips" id="schedDays">
+    <label class="check"><input type="checkbox" value="0"> Sun</label>
+    <label class="check"><input type="checkbox" value="1" checked> Mon</label>
+    <label class="check"><input type="checkbox" value="2" checked> Tue</label>
+    <label class="check"><input type="checkbox" value="3"> Wed</label>
+    <label class="check"><input type="checkbox" value="4"> Thu</label>
+    <label class="check"><input type="checkbox" value="5"> Fri</label>
+    <label class="check"><input type="checkbox" value="6"> Sat</label>
+  </div>
+</div>
+
 <label for="weatherEmbedCode">Weather embed</label>
 <textarea id="weatherEmbedCode" rows="2" placeholder="Optional — blank uses built-in weather"></textarea>
 
-<h2>Calendar</h2>
+<details class="settings-group" open>
+<summary>Calendar</summary>
+<p class="hint" style="margin-top:0">Link as many calendars as you like. They all run at the same time and their events are merged into one list on the board.</p>
+<!-- calendar body continues -->
+<h2 style="display:none">Calendar</h2>
 <p class="hint">Link as many calendars as you like. They all run at the same time and their events are merged into one list on the board. An event's note becomes its description, and its link becomes the QR code next to it.</p>
 
 <div id="calAccounts"></div>
@@ -1179,8 +1248,10 @@
   <button class="add" type="button" onclick="testCalendar()">Test calendar</button>
 </div>
 <div id="calendarTestResult" class="hint"></div>
+</details>
 
-<h2>Widgets</h2>
+<details class="settings-group" open>
+<summary>Widgets &amp; embeds</summary>
 <div class="checks">
   <label class="check"><input type="checkbox" id="w-leaderboard"> Leaderboard</label>
   <label class="check"><input type="checkbox" id="w-news"> News (BBC)</label>
@@ -1194,9 +1265,11 @@
 <label>Extra embeds</label>
 <div id="customWidgets"></div>
 <button class="add" type="button" onclick="addWidget()">+ Add embed</button>
+</details>
 
-<h2>Chain of Command</h2>
-<p class="hint">People are arranged by <strong>level</strong> (top = Level 1). Everyone on a level reports to the level above — no per-person “reports to”. Click a person to edit their details. Drag people between levels. On desktop, drag the ⋮⋮ handle to reorder levels. On mobile, use ▲ ▼. People are auto-sorted by rank within each level. On mobile, tap a person to edit in a full-screen sheet.</p>
+<details class="settings-group">
+<summary>Chain of Command</summary>
+<p class="hint">People are arranged by <strong>level</strong> (top = Level 1). Everyone on a level reports to the level above. Click a person to edit. Drag between levels.</p>
 <div id="cocBuilder" class="coc-builder"></div>
 <div class="actions coc-toolbar">
   <button class="add" type="button" onclick="cocAddPerson()">+ Add person</button>
@@ -1233,30 +1306,35 @@
   </div>
 </div>
 
-<h2>Banner</h2>
+</details>
+
+<details class="settings-group" open>
+<summary>Banner &amp; custom board</summary>
 <label class="check"><input type="checkbox" id="importantInfoEnabled"> Show banner on display</label>
 <label for="importantInfoTitle">Title</label>
 <input id="importantInfoTitle" placeholder="IMPORTANT INFORMATION">
 <label for="importantInfoMessage">Message</label>
 <textarea id="importantInfoMessage" rows="2" placeholder="Banner text"></textarea>
 
-<h2>Custom board</h2>
-<p class="hint">A rotating panel with your own heading and text. Text scales to fill the panel on the room screen.</p>
+<p class="hint" style="margin-top:16px">Custom board: a rotating panel with your own heading and text. Text scales to fill the panel.</p>
 <label class="check"><input type="checkbox" id="customBoardEnabled"> Show custom board on display</label>
 <label for="customBoardHeading">Heading</label>
 <input id="customBoardHeading" placeholder="e.g. Notice / Orders of the Day" maxlength="120">
 <label for="customBoardText">Text</label>
-<textarea id="customBoardText" rows="5" placeholder="Write the message that should appear on the room screen. It will grow or shrink to fit the panel."></textarea>
+<textarea id="customBoardText" rows="5" placeholder="Write the message that should appear on the room screen."></textarea>
+</details>
 
+<details class="settings-group">
+<summary>Events &amp; uniform</summary>
 <div class="split-eu">
   <section>
-    <h2>Events</h2>
-    <p class="hint">Optional link on an event shows as a QR code next to it on the room screen. Manage events only at <a href="/events">/events</a>.</p>
+    <h2 style="margin-top:0">Events</h2>
+    <p class="hint">Optional link on an event shows as a QR code. Manage at <a href="/events">/events</a>.</p>
     <div id="eventsContainer"></div>
     <button class="add" type="button" onclick="addEvent()">+ Add event</button>
   </section>
   <section>
-    <h2>Uniform</h2>
+    <h2 style="margin-top:0">Uniform</h2>
     <div id="uniformContainer"></div>
     <button class="add" type="button" onclick="addUniform()">+ Add day</button>
   </section>
@@ -1270,8 +1348,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg><span>Collapse</span>
   </button>
 </div>
+</details>
 
-<h2>Screens</h2>
+<details class="settings-group">
+<summary>Screens &amp; notices</summary>
 <label for="noticeText">Message</label>
 <input id="noticeText" maxlength="300" placeholder="Shown on all displays">
 <label for="noticeMinutes">Minutes</label>
@@ -1282,9 +1362,37 @@
   <button class="add" type="button" onclick="controlAction('reload')">Reload</button>
 </div>
 <div id="controlStatus" class="hint"></div>
+</details>
 
-<h2>Export &amp; upload settings</h2>
-<p class="hint"><strong>Export settings</strong> downloads a JSON file (theme, widgets, calendar, chain of command, loading logo, etc.). TimeTree passwords are stripped for safety. <strong>Upload settings</strong> restores from a previously exported file. On-device copies: <code>data/data.json</code>, <code>data/data.backup.json</code>, and <code>sqndash-data-backup/</code>.</p>
+<details class="settings-group">
+<summary>Multi-screen mesh</summary>
+<p class="hint">Link several room screens on the same network. One device is the <strong>host</strong> and shares settings; others are <strong>followers</strong> that still run their own dashboard on localhost and pull settings. If the host is offline, followers try other known hosts by priority (like a simple DNS failover).</p>
+<label class="check"><input type="checkbox" id="meshEnabled"> Enable mesh</label>
+<label for="meshRole">Role</label>
+<select id="meshRole">
+  <option value="solo">Solo (no sharing)</option>
+  <option value="host">Host (share settings)</option>
+  <option value="follower">Follower (pull settings)</option>
+</select>
+<label for="meshGroupId">Group name</label>
+<input id="meshGroupId" placeholder="squadron" maxlength="40">
+<label for="meshHostUrl">Host URL (followers)</label>
+<input id="meshHostUrl" placeholder="http://192.168.1.10:3000" inputmode="url">
+<label for="meshPriority">Priority (higher wins if host is down)</label>
+<input id="meshPriority" type="number" min="0" max="1000" value="10" inputmode="numeric">
+<label for="meshKnownHosts">Other host URLs (one per line)</label>
+<textarea id="meshKnownHosts" rows="2" placeholder="http://192.168.1.11:3000"></textarea>
+<div class="actions" style="margin-top:8px;">
+  <button type="button" class="add" onclick="refreshMeshStatus()">Scan network</button>
+  <button type="button" class="add" onclick="pullMeshNow()">Pull from host now</button>
+</div>
+<div id="meshStatus" class="hint">Mesh off</div>
+<div id="meshPeers"></div>
+</details>
+
+<details class="settings-group">
+<summary>Backup &amp; branding</summary>
+<p class="hint"><strong>Export</strong> downloads JSON. <strong>Upload</strong> restores. On-device: <code>data/data.json</code>, <code>data/data.backup.json</code>.</p>
 <div class="actions">
   <button class="primary" type="button" id="exportSettingsBtn" onclick="exportSettings()">Export settings</button>
   <button class="primary" type="button" id="uploadSettingsBtn" onclick="document.getElementById('importFile').click()">Upload settings</button>
@@ -1293,7 +1401,7 @@
 <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="importConfig(this)">
 <div id="backupStatus" class="hint"></div>
 
-<h2>Loading logo</h2>
+<p class="hint" style="margin-top:16px"><strong>Loading logo</strong> — PNG with transparent background works best.</p>
 <p class="hint"><strong>Best format: PNG with a transparent background</strong> (square works best). JPG will show a solid box on the cream loading screen. SVG is accepted too. Images are <strong>resized on upload</strong> and replace any previous logo (the old one is discarded).</p>
 <div class="person-photo-row" style="margin-top:8px;">
   <img id="loadingLogoPreview" class="person-photo-preview" alt="" style="border-radius:8px;width:72px;height:72px;object-fit:contain;background:repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 50% / 12px 12px;">
@@ -1306,9 +1414,10 @@
   </div>
 </div>
 <div id="loadingLogoStatus" class="hint"></div>
+</details>
 
 <p class="hint" id="versionInfo" style="margin-top:18px;">Checking version…</p>
-<p class="hint">Force update downloads new code to disk only — the display keeps running until you restart (or reboot). Use <strong>Restart now</strong> after an update if you want it applied immediately.</p>
+<p class="hint">Force update downloads new code and sends room screens to the updating page. Use <strong>Restart now</strong> after an update when you want the new version applied immediately.</p>
 <div id="updateStatus"></div>
 <div class="actions" style="margin-top:8px;">
   <button type="button" class="primary" id="restartAfterUpdateBtn" onclick="restartDashboard()">Restart now</button>
@@ -2704,6 +2813,22 @@ function collectPayload() {
     calendarAccounts: calAccounts.map(accountPayload),
     autoShutdownMinutes: parseInt(document.getElementById('autoShutdownMinutes').value, 10) || 150,
     autoShutdownMode: document.getElementById('autoShutdownPoweroff').checked ? 'poweroff' : 'sleep',
+    displaySchedule: {
+      enabled: document.getElementById('displayScheduleEnabled').checked,
+      windows: [{
+        days: [...document.querySelectorAll('#schedDays input:checked')].map(el => parseInt(el.value, 10)),
+        start: document.getElementById('schedStart').value || '19:00',
+        end: document.getElementById('schedEnd').value || '21:30'
+      }]
+    },
+    mesh: {
+      enabled: document.getElementById('meshEnabled').checked,
+      role: document.getElementById('meshRole').value || 'solo',
+      groupId: document.getElementById('meshGroupId').value || 'squadron',
+      hostUrl: document.getElementById('meshHostUrl').value || '',
+      priority: parseInt(document.getElementById('meshPriority').value, 10) || 10,
+      knownHosts: (document.getElementById('meshKnownHosts').value || '').split(/\n+/).map(s => s.trim()).filter(Boolean)
+    },
     instagramEmbedCode: document.getElementById('instagramEmbedCode').value,
     weatherEmbedCode: document.getElementById('weatherEmbedCode').value,
     layout: document.getElementById('layout').value,
@@ -2861,6 +2986,21 @@ async function load() {
   document.getElementById('calendarDays').value = data.calendarDays || 60;
   document.getElementById('autoShutdownMinutes').value = data.autoShutdownMinutes || 150;
   document.getElementById('autoShutdownPoweroff').checked = data.autoShutdownMode === 'poweroff';
+  const sched = data.displaySchedule || {};
+  document.getElementById('displayScheduleEnabled').checked = sched.enabled !== false;
+  const win = (sched.windows && sched.windows[0]) || { days: [1, 2], start: '19:00', end: '21:30' };
+  document.getElementById('schedStart').value = win.start || '19:00';
+  document.getElementById('schedEnd').value = win.end || '21:30';
+  const daySet = new Set((win.days || [1, 2]).map(Number));
+  document.querySelectorAll('#schedDays input').forEach(el => { el.checked = daySet.has(parseInt(el.value, 10)); });
+  const mesh = data.mesh || {};
+  document.getElementById('meshEnabled').checked = !!mesh.enabled;
+  document.getElementById('meshRole').value = mesh.role || 'solo';
+  document.getElementById('meshGroupId').value = mesh.groupId || 'squadron';
+  document.getElementById('meshHostUrl').value = mesh.hostUrl || '';
+  document.getElementById('meshPriority').value = mesh.priority != null ? mesh.priority : 10;
+  document.getElementById('meshKnownHosts').value = Array.isArray(mesh.knownHosts) ? mesh.knownHosts.join('\n') : '';
+  setTimeout(refreshMeshStatus, 500);
   document.getElementById('instagramEmbedCode').value = data.instagramEmbedCode || '';
   document.getElementById('weatherEmbedCode').value = data.weatherEmbedCode || '';
   document.getElementById('layout').value = data.layout || 'auto';
@@ -3465,6 +3605,49 @@ function controlStatus(text, isError) {
   el.style.color = isError ? 'var(--raf-red)' : 'var(--raf-navy)';
   el.textContent = text;
   setTimeout(() => { el.textContent = ''; }, 5000);
+}
+async function refreshMeshStatus() {
+  const st = document.getElementById('meshStatus');
+  const peersEl = document.getElementById('meshPeers');
+  if (!st) return;
+  try {
+    const res = await fetch('/api/mesh/status', { cache: 'no-store', credentials: 'same-origin' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      st.textContent = body.error || 'Could not read mesh status';
+      return;
+    }
+    const lines = [];
+    lines.push(body.enabled ? ('Mesh on · role ' + (body.role || 'solo')) : 'Mesh off');
+    if (body.localIp) lines.push('This device: ' + body.localIp + (body.localPort ? (':' + body.localPort) : ''));
+    if (body.lastPullHost) lines.push('Last pull: ' + body.lastPullHost);
+    st.textContent = lines.join(' · ');
+    if (peersEl) {
+      const peers = body.peers || [];
+      if (!peers.length) {
+        peersEl.innerHTML = '<div class="peer">No other screens discovered yet. Enable mesh on each device and wait a few seconds.</div>';
+      } else {
+        peersEl.innerHTML = peers.map(p =>
+          '<div class="peer"><strong>' + (p.hostname || p.ip) + '</strong> — ' +
+          p.ip + ':' + p.port + ' · ' + (p.role || 'solo') + ' · priority ' + (p.priority != null ? p.priority : '') +
+          '</div>'
+        ).join('');
+      }
+    }
+  } catch (e) {
+    st.textContent = e.message || String(e);
+  }
+}
+async function pullMeshNow() {
+  const st = document.getElementById('meshStatus');
+  try {
+    const res = await fetch('/api/mesh/pull', { method: 'POST', credentials: 'same-origin' });
+    const body = await res.json().catch(() => ({}));
+    if (st) st.textContent = body.ok ? ('Pulled from ' + (body.host || 'host')) : (body.error || 'Pull failed');
+    if (body.ok) setTimeout(() => location.reload(), 800);
+  } catch (e) {
+    if (st) st.textContent = e.message || String(e);
+  }
 }
 async function controlAction(action, extra) {
   try {

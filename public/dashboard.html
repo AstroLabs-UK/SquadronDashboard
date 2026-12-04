@@ -2359,17 +2359,31 @@ async function checkForRestart() {
         enterDisplaySleep();
       }
     }
+    // Weekly schedule from the server (on-hours vs sleep)
+    if (typeof b.scheduleOn === 'boolean') {
+      if (b.scheduleOn) {
+        if (sleepActive) exitDisplaySleep();
+      } else if (!sleepActive) {
+        enterDisplaySleep();
+      }
+    }
     showNotice(b.notice);
   } catch (e) { /* server is restarting - try again next time */ }
 }
 checkForRestart();
 setInterval(checkForRestart, 3 * 1000);
 
-// While a GitHub update runs, keep the dashboard UI and show a spinner in the header
+// Auto updates: keep the dashboard and show a header spinner.
+// Force updates: leave for the full /updating page.
 async function watchForUpdate() {
   try {
     const st = await (await fetch('/api/update/status', { cache: 'no-store' })).json();
     const busy = !!(st && (st.state === 'running' || st.state === 'requested'));
+    const force = !!(st && (st.force || (st.message && /force/i.test(String(st.message)))));
+    if (busy && force) {
+      location.replace('/updating');
+      return;
+    }
     document.body.classList.toggle('updating', busy);
   } catch (e) {
     // Network blip mid-update is normal; leave the spinner as-is until we hear again

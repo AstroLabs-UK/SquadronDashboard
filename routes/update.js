@@ -54,10 +54,12 @@ module.exports = function updateRoutes({ cwd, dataDir, requireEditor, limiter })
       const inProcess = hasGit && !autoUpdate.isSupervised() && process.env.UPDATE_IN_PROCESS !== '0';
       if (inProcess) {
         const requestedAt = Date.now();
+        autoUpdate.writeStatus(dataDir, 'requested', 'Force update requested…', { force: true });
         res.json({ ok: true, requestedAt, mode: 'in-process' });
         // Respond first, then apply update on disk (no process restart)
         setTimeout(async () => {
           try {
+            autoUpdate.writeStatus(dataDir, 'running', 'Force update in progress…', { force: true });
             const result = await autoUpdate.checkAndUpdate({ cwd, dataDir, force: true });
             if (result.updated) {
               console.log('[update] force update applied — ready on next launch (no restart)');
@@ -66,7 +68,7 @@ module.exports = function updateRoutes({ cwd, dataDir, requireEditor, limiter })
             }
           } catch (e) {
             console.error('[update] in-process failed', e);
-            autoUpdate.writeStatus(dataDir, 'error', String(e && e.message ? e.message : e));
+            autoUpdate.writeStatus(dataDir, 'error', String(e && e.message ? e.message : e), { force: true });
           }
         }, 300);
         return;

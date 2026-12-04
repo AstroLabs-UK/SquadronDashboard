@@ -40,20 +40,35 @@ function requestUpdate(dir, now = Date.now()) {
   if (s && s.state === 'running' && now / 1000 - s.time < RUNNING_STALE_SECONDS) {
     return { ok: false, code: 409, error: 'An update is already running.' };
   }
-  writeFileDurable(p.req, JSON.stringify({ requestedAt: now }));
+  writeFileDurable(p.req, JSON.stringify({ requestedAt: now, force: true }));
+  try {
+    writeFileDurable(paths(dir).status, JSON.stringify({
+      state: 'requested',
+      message: 'Force update requested…',
+      time: Math.floor(now / 1000),
+      force: true
+    }));
+  } catch (e) { /* best effort */ }
   return { ok: true, requestedAt: now };
 }
 
 function getStatus(dir, now = Date.now()) {
   try {
     const st = fs.statSync(paths(dir).req);
+    let force = true;
+    try {
+      const req = JSON.parse(fs.readFileSync(paths(dir).req, 'utf8'));
+      force = !!(req && req.force);
+    } catch (e2) { /* ignore */ }
     return {
       state: 'requested',
-      message: 'Update requested…',
-      ageSeconds: Math.round((now - st.mtimeMs) / 1000)
+      message: force ? 'Force update requested…' : 'Update requested…',
+      ageSeconds: Math.round((now - st.mtimeMs) / 1000),
+      force
     };
   } catch (e) { /* no pending request */ }
   const s = readStatus(dir) || { state: 'idle' };
+  if (s && s.force == null && s.message && /force/i.test(String(s.message))) s.force = true;
   try {
     const pending = autoUpdate.readRestartPending(dir);
     if (pending) {

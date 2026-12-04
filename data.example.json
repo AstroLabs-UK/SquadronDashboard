@@ -12,6 +12,20 @@
   "errorReportUrl": "",
   "autoShutdownMinutes": 150,
   "autoShutdownMode": "sleep",
+  "displaySchedule": {
+    "enabled": true,
+    "windows": [
+      { "days": [1, 2], "start": "19:00", "end": "21:30" }
+    ]
+  },
+  "mesh": {
+    "enabled": false,
+    "role": "solo",
+    "groupId": "squadron",
+    "hostUrl": "",
+    "priority": 10,
+    "knownHosts": []
+  },
   "instagramEmbedCode": "",
   "weatherEmbedCode": "",
   "icsUrl": "",
