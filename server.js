@@ -94,6 +94,8 @@ const DEFAULT_DATA = {
   customBoard: { enabled: false, heading: "", text: "" },
   customBoards: [],
   paradeOverrideUntil: 0,
+  onboardingComplete: false,
+  onboardingSkipped: false,
   widgets: { leaderboard: true, news: true, events: true, instagram: true, uniform: true, chainOfCommand: false },
   customWidgets: [],
   layout: "auto",
@@ -247,6 +249,7 @@ app.get('/', (req, res) => {
 });
 app.get('/updating', sendPage('updating.html'));
 app.get('/pin', sendPage('pin.html'));
+app.get('/onboarding', sendPage('onboarding.html'));
 app.get('/edit', requireEditor, sendPage('edit.html'));
 app.get('/events', requireEditor, sendPage('events.html'));
 app.get('/status', sendPage('status.html'));
@@ -539,6 +542,13 @@ app.use(require('./routes/config')({ store, dataDir: DATA_DIR, snapDir: SNAP_DIR
 app.use(require('./routes/update')({ cwd: __dirname, dataDir: DATA_DIR, requireEditor, limiter: sensitiveLimiter }));
 app.use(require('./routes/timetree')({ requireEditor, limiter: sensitiveLimiter, calendar, store }));
 app.use(require('./routes/mesh')({ mesh, store, requireEditor, limiter: sensitiveLimiter }));
+app.use(require('./routes/onboarding')({ store, requireEditor, limiter: sensitiveLimiter }));
+
+// Existing installs that already have real settings never see first-run onboarding after an update
+try {
+  const { migrateIfNeeded } = require('./lib/onboarding');
+  if (migrateIfNeeded(store)) console.log('[onboarding] existing setup detected — marked complete');
+} catch (e) { /* ignore */ }
 
 // Never let an unexpected handler crash the process; log and return a safe response.
 app.use((err, req, res, next) => {
