@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const accounts = require('./lib/accounts');
+const { sanitizeHtml } = require('./lib/sanitizeHtml');
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 function isValidTimeZone(tz) {
@@ -64,6 +65,10 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       location: { ...defaults.location, ...(d.location && typeof d.location === 'object' ? d.location : {}) },
       importantInfo: { ...defaults.importantInfo, ...(d.importantInfo && typeof d.importantInfo === 'object' ? d.importantInfo : {}) },
       customBoard: { ...(defaults.customBoard || { enabled: false, heading: '', text: '' }), ...(d.customBoard && typeof d.customBoard === 'object' ? d.customBoard : {}) },
+      customBoards: Array.isArray(d.customBoards)
+        ? d.customBoards
+        : (Array.isArray(defaults.customBoards) ? defaults.customBoards : []),
+      paradeOverrideUntil: Number.isFinite(Number(d.paradeOverrideUntil)) ? Number(d.paradeOverrideUntil) : (defaults.paradeOverrideUntil || 0),
       displaySchedule: {
         enabled: true,
         windows: [{ days: [1, 2], start: '19:00', end: '21:30' }],
@@ -289,7 +294,7 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       out.importantInfo = next;
     }
 
-    // Custom text board (heading + body that scales to fit the rotating pane)
+    // Custom text board (legacy single board — still accepted)
     const board = incoming.customBoard;
     if (board && typeof board === 'object') {
       const next = { ...(current.customBoard || { enabled: false, heading: '', text: '' }) };
@@ -297,6 +302,35 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       if (isStr(board.heading)) next.heading = board.heading.slice(0, 120);
       if (isStr(board.text)) next.text = board.text.slice(0, 4000);
       out.customBoard = next;
+    }
+
+    // Multiple named custom boards (text or sanitized HTML)
+    if (Array.isArray(incoming.customBoards)) {
+      const seen = new Set();
+      out.customBoards = incoming.customBoards
+        .filter(b => b && typeof b === 'object')
+        .slice(0, 12)
+        .map(b => {
+          let id = isStr(b.id) && /^[A-Za-z0-9_-]{1,40}$/.test(b.id) ? b.id : null;
+          if (!id || seen.has(id)) id = 'cb' + crypto.randomBytes(4).toString('hex');
+          seen.add(id);
+          const mode = b.mode === 'html' ? 'html' : 'text';
+          return {
+            id,
+            enabled: b.enabled !== false,
+            name: String(b.name ?? '').slice(0, 80),
+            title: String(b.title ?? '').slice(0, 80),
+            mode,
+            heading: String(b.heading ?? '').slice(0, 120),
+            text: String(b.text ?? '').slice(0, 4000),
+            html: sanitizeHtml(String(b.html ?? '').slice(0, 50000))
+          };
+        });
+    }
+
+    if (incoming.paradeOverrideUntil != null) {
+      const n = Number(incoming.paradeOverrideUntil);
+      if (Number.isFinite(n) && n >= 0) out.paradeOverrideUntil = Math.round(n);
     }
 
     // Weekly display on-hours (sleep outside these windows)

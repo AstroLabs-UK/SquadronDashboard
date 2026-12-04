@@ -1,9 +1,9 @@
 const express = require('express');
 const { setDisplayPower } = require('../lib/hdmiPower');
 
-// Remote control from /edit and /events: reload, notice, wake, sleep.
+// Remote control from /edit and /events: reload, notice, wake, sleep, parade-now.
 // Kept in memory on purpose - a restart clears any notice. The display picks it up from /api/boot.
-module.exports = function controlRoutes({ requireEditor, limiter, now = Date.now, onWake }) {
+module.exports = function controlRoutes({ requireEditor, limiter, now = Date.now, onWake, store }) {
   const router = express.Router();
   const state = { reloadId: 0, wakeId: 0, sleepId: 0, notice: null }; // notice: { text, until (ms) }
 
@@ -18,7 +18,6 @@ module.exports = function controlRoutes({ requireEditor, limiter, now = Date.now
   function wakeDisplay() {
     state.wakeId++;
     try { setDisplayPower(true); } catch (e) { /* ignore */ }
-    // Room screen coming back — opportunistic update check (debounced in autoUpdate)
     if (typeof onWake === 'function') {
       try { onWake(); } catch (e) { /* ignore */ }
     }
@@ -54,6 +53,47 @@ module.exports = function controlRoutes({ requireEditor, limiter, now = Date.now
       // Soft sleep for the room TV (black cover + best-effort HDMI blank). Not a Pi power-off.
       sleepDisplay();
       return res.json({ ok: true, sleep: state.sleepId });
+    }
+    // Force the room screen awake until a chosen local time (or +minutes).
+    if (b.action === 'parade-now') {
+      if (!store || typeof store.load !== 'function') {
+        return res.status(500).json({ ok: false, error: 'store unavailable' });
+      }
+      let until = 0;
+      if (b.until) {
+        // "HH:MM" today (or tomorrow if already past)
+        const m = String(b.until).match(/^(\d{1,2}):(\d{2})$/);
+        if (m) {
+          const d = new Date(now());
+          d.setSeconds(0, 0);
+          d.setHours(Number(m[1]), Number(m[2]), 0, 0);
+          if (d.getTime() <= now()) d.setDate(d.getDate() + 1);
+          until = d.getTime();
+        }
+      }
+      if (!until) {
+        const minutes = Math.min(12 * 60, Math.max(15, Math.round(Number(b.minutes)) || 150));
+        until = now() + minutes * 60000;
+      }
+      try {
+        const current = store.load();
+        const updated = store.sanitize(current, { paradeOverrideUntil: until });
+        store.save(updated);
+      } catch (e) {
+        return res.status(500).json({ ok: false, error: 'could not save override' });
+      }
+      wakeDisplay();
+      return res.json({ ok: true, until, wake: state.wakeId });
+    }
+    if (b.action === 'clear-parade') {
+      if (store && typeof store.load === 'function') {
+        try {
+          const current = store.load();
+          const updated = store.sanitize(current, { paradeOverrideUntil: 0 });
+          store.save(updated);
+        } catch (e) { /* ignore */ }
+      }
+      return res.json({ ok: true });
     }
     res.status(400).json({ ok: false, error: 'Unknown action' });
   });

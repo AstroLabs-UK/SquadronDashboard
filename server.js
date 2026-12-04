@@ -92,6 +92,8 @@ const DEFAULT_DATA = {
   // News panel is always the scraped BBC News feed (no embed code).
   importantInfo: { enabled: false, title: "IMPORTANT INFORMATION", message: "" },
   customBoard: { enabled: false, heading: "", text: "" },
+  customBoards: [],
+  paradeOverrideUntil: 0,
   widgets: { leaderboard: true, news: true, events: true, instagram: true, uniform: true, chainOfCommand: false },
   customWidgets: [],
   layout: "auto",
@@ -278,6 +280,7 @@ const calendar = createCalendarService({ store });
 const control = require('./routes/control')({
   requireEditor,
   limiter: sensitiveLimiter,
+  store,
   onWake: () => {
     try { autoUpdate.requestCheckOnWake(); } catch (e) { /* ignore */ }
   }
@@ -290,9 +293,14 @@ const mesh = createMesh({
   applyFollowerData: (remote) => {
     try {
       const current = store.load();
-      // Followers keep local mesh identity and do not overwrite passwords with masks
+      // Followers keep local mesh identity, unit name/logo/theme, and do not overwrite passwords
       const patched = { ...remote };
       delete patched.mesh;
+      delete patched.squadronName;
+      delete patched.branding;
+      delete patched.theme;
+      delete patched.location;
+      delete patched.paradeOverrideUntil;
       if (patched.timetreePassword === '********') delete patched.timetreePassword;
       if (Array.isArray(patched.calendarAccounts)) {
         const byId = new Map((current.calendarAccounts || []).map(a => [a.id, a]));
@@ -304,10 +312,13 @@ const mesh = createMesh({
         });
       }
       const updated = store.sanitize(current, patched);
-      // Preserve this device's mesh settings
       updated.mesh = current.mesh;
+      updated.squadronName = current.squadronName;
+      updated.branding = current.branding;
+      updated.theme = current.theme;
+      updated.location = current.location;
       store.save(updated);
-      console.log('[mesh] applied settings from host');
+      console.log('[mesh] applied settings from host (kept local name/logo/theme)');
     } catch (e) {
       console.warn('[mesh] apply failed', e && e.message ? e.message : e);
     }
@@ -492,7 +503,11 @@ app.post('/api/branding/clear-logo', requireEditor, sensitiveLimiter, (req, res)
 });
 
 // Restart the dashboard process (editor only). Used after an update is staged on disk.
+// Sleep the room screens first so they go black immediately (no multi-second poll lag).
 app.post('/api/restart', requireEditor, sensitiveLimiter, (req, res) => {
+  try {
+    if (control && typeof control.sleepDisplay === 'function') control.sleepDisplay();
+  } catch (e) { /* ignore */ }
   res.json({ ok: true, message: 'Restarting…' });
   setTimeout(() => {
     try {
@@ -500,7 +515,7 @@ app.post('/api/restart', requireEditor, sensitiveLimiter, (req, res) => {
     } catch (e) {
       console.error('[restart] failed', e);
     }
-  }, 300);
+  }, 150);
 });
 
 

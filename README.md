@@ -7,6 +7,8 @@ Clock, weather, BBC news, individual and flight leaderboard, events, uniform of 
 **Version:** 1.9.0  
 **Repo:** [github.com/AstroLabs-UK/SquadronDashboard](https://github.com/AstroLabs-UK/SquadronDashboard)
 
+**Documentation:** see the project wiki.
+
 ---
 
 ## Quick start (Raspberry Pi)
