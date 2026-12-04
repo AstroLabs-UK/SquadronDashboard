@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Squadron Dashboard - one-command setup (setup.sh just calls this script)
 #
-# Works two ways:
-#   1. curl -fsSL https://raw.githubusercontent.com/AstroLabs-UK/SquadronDashboard/refs/heads/Stable/install.sh | bash
-#   2. git clone … && cd SquadronDashboard && ./install.sh
+# One-line install (clones if needed, installs systemd service, enables on boot, starts now):
+#   curl -fsSL https://raw.githubusercontent.com/AstroLabs-UK/SquadronDashboard/refs/heads/Stable/install.sh | bash
 #
-# First run shows an interactive menu (Chromium, desktop, theme, PIN).
-# Re-runs skip the menu. Force non-interactive: INSTALL_NONINTERACTIVE=1 ./install.sh
-# or: ./install.sh --yes
+# One-line install + Chromium kiosk autostart (desktop session on login):
+#   curl -fsSL https://raw.githubusercontent.com/AstroLabs-UK/SquadronDashboard/refs/heads/Stable/install.sh | INSTALL_KIOSK=1 bash
+#
+# Optional PIN for non-interactive runs:
+#   curl -fsSL …/install.sh | EDIT_PIN='1234' bash
+#
+# From a clone:  ./install.sh   or   ./install.sh --yes   or   ./install.sh --kiosk
+#
+# First interactive run can ask Chromium / desktop / theme / PIN.
+# Piped or --yes runs non-interactive. Service always systemctl enable + restart.
 set -e
 
 REPO_URL="https://github.com/AstroLabs-UK/SquadronDashboard.git"
@@ -16,9 +22,14 @@ REPO_DIRNAME="SquadronDashboard"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-.}")" 2>/dev/null && pwd || pwd)"
 
 NONINTERACTIVE=0
+WANT_KIOSK_FLAG=0
 if [ "${INSTALL_NONINTERACTIVE:-0}" = "1" ]; then NONINTERACTIVE=1; fi
+if [ "${INSTALL_KIOSK:-0}" = "1" ]; then WANT_KIOSK_FLAG=1; NONINTERACTIVE=1; fi
 for arg in "$@"; do
-  case "$arg" in --yes|-y|--noninteractive) NONINTERACTIVE=1 ;; esac
+  case "$arg" in
+    --yes|-y|--noninteractive) NONINTERACTIVE=1 ;;
+    --kiosk) WANT_KIOSK_FLAG=1; NONINTERACTIVE=1 ;;
+  esac
 done
 # No terminal attached → cannot ask questions
 if [ ! -t 0 ]; then NONINTERACTIVE=1; fi
@@ -140,16 +151,27 @@ if is_first_setup && [ "$NONINTERACTIVE" = "0" ]; then
   echo "-> PIN will be saved for /edit"
   echo
 elif is_first_setup && [ "$NONINTERACTIVE" = "1" ]; then
-  echo "-> Non-interactive first setup (defaults: no Chromium, no desktop, RAFAC theme)"
+  if [ "$WANT_KIOSK_FLAG" = "1" ]; then
+    WANT_CHROMIUM=1
+    WANT_DESKTOP=1
+    echo "-> Non-interactive kiosk setup (Chromium + desktop autostart, RAFAC theme)"
+  else
+    echo "-> Non-interactive setup (service autostart on boot; no Chromium unless INSTALL_KIOSK=1)"
+  fi
   if [ -n "${EDIT_PIN:-}" ]; then
     CHOICE_PIN="$EDIT_PIN"
     echo "-> Using EDIT_PIN from environment"
   else
     echo "-> No EDIT_PIN set — a random 6-digit PIN will be generated"
   fi
-  echo "   Tip: run install from a terminal without --yes to choose Chromium, theme, and PIN."
+  echo "   Tip: interactive install (theme/PIN questions): download install.sh and run it in a terminal."
 else
   echo "-> Existing install detected (skipping first-time questions)"
+  # Re-run with --kiosk / INSTALL_KIOSK=1 still installs Chromium autostart
+  if [ "$WANT_KIOSK_FLAG" = "1" ]; then
+    WANT_CHROMIUM=1
+    WANT_DESKTOP=1
+  fi
 fi
 
 # ---------- Packages ----------
