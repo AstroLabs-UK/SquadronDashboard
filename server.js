@@ -14,6 +14,8 @@ const guard = require('./lib/settingsGuard');
 const { removeTempFiles } = require('./lib/cleanup');
 const { createCalendarService } = require('./lib/calendar');
 const accountsLib = require('./lib/accounts');
+const { createMesh } = require('./lib/mesh');
+const { shouldDisplayBeOn } = require('./lib/displaySchedule');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -69,11 +71,29 @@ const DEFAULT_DATA = {
   errorReportUrl: "",
   autoShutdownMinutes: 150,
   autoShutdownMode: "sleep",
+  // Weekly on-hours for the room screen (sleep outside these windows). Default: Mon & Tue 19:00–21:30.
+  displaySchedule: {
+    enabled: true,
+    windows: [
+      { days: [1, 2], start: "19:00", end: "21:30" }
+    ]
+  },
+  // Multi-screen mesh: one host shares settings; followers pull and still serve localhost.
+  mesh: {
+    enabled: false,
+    role: "solo",
+    groupId: "squadron",
+    hostUrl: "",
+    priority: 10,
+    knownHosts: []
+  },
   instagramEmbedCode: "",
   weatherEmbedCode: "",
   // News panel is always the scraped BBC News feed (no embed code).
   importantInfo: { enabled: false, title: "IMPORTANT INFORMATION", message: "" },
   customBoard: { enabled: false, heading: "", text: "" },
+  customBoards: [],
+  paradeOverrideUntil: 0,
   widgets: { leaderboard: true, news: true, events: true, instagram: true, uniform: true, chainOfCommand: false },
   customWidgets: [],
   layout: "auto",
@@ -260,14 +280,80 @@ const calendar = createCalendarService({ store });
 const control = require('./routes/control')({
   requireEditor,
   limiter: sensitiveLimiter,
+  store,
   onWake: () => {
     try { autoUpdate.requestCheckOnWake(); } catch (e) { /* ignore */ }
   }
 });
+
+// Multi-screen mesh (UDP discovery + host settings share)
+const mesh = createMesh({
+  port: Number(PORT) || 3000,
+  getConfig: () => store.load(),
+  applyFollowerData: (remote) => {
+    try {
+      const current = store.load();
+      // Followers keep local mesh identity, unit name/logo/theme, and do not overwrite passwords
+      const patched = { ...remote };
+      delete patched.mesh;
+      delete patched.squadronName;
+      delete patched.branding;
+      delete patched.theme;
+      delete patched.location;
+      delete patched.paradeOverrideUntil;
+      if (patched.timetreePassword === '********') delete patched.timetreePassword;
+      if (Array.isArray(patched.calendarAccounts)) {
+        const byId = new Map((current.calendarAccounts || []).map(a => [a.id, a]));
+        patched.calendarAccounts = patched.calendarAccounts.map(a => {
+          if (a && a.password === '********' && byId.get(a.id) && byId.get(a.id).password) {
+            return { ...a, password: byId.get(a.id).password };
+          }
+          return a;
+        });
+      }
+      const updated = store.sanitize(current, patched);
+      updated.mesh = current.mesh;
+      updated.squadronName = current.squadronName;
+      updated.branding = current.branding;
+      updated.theme = current.theme;
+      updated.location = current.location;
+      store.save(updated);
+      console.log('[mesh] applied settings from host (kept local name/logo/theme)');
+    } catch (e) {
+      console.warn('[mesh] apply failed', e && e.message ? e.message : e);
+    }
+  },
+  log: console.log
+});
+try { mesh.start(); } catch (e) { console.warn('[mesh] start failed', e && e.message ? e.message : e); }
+
+// Enforce weekly display schedule (sleep outside on-hours). Default Mon/Tue 19:00–21:30.
+let lastScheduleOn = null;
+function enforceDisplaySchedule() {
+  try {
+    const data = store.load();
+    if ((data.autoShutdownMode || 'sleep') !== 'sleep') return;
+    const on = shouldDisplayBeOn(data);
+    if (lastScheduleOn === on) return;
+    lastScheduleOn = on;
+    if (on) {
+      if (control && typeof control.wakeDisplay === 'function') control.wakeDisplay();
+    } else {
+      if (control && typeof control.sleepDisplay === 'function') control.sleepDisplay();
+    }
+  } catch (e) {
+    console.warn('[schedule] enforce failed', e && e.message ? e.message : e);
+  }
+}
+setTimeout(enforceDisplaySchedule, 5000);
+setInterval(enforceDisplaySchedule, 30 * 1000);
+
 app.get('/api/boot', (req, res) => {
   res.set('Cache-Control', 'no-store');
   // reload / notice come from the buttons on /edit (see routes/control.js)
-  res.json({ id: BOOT_ID, ...control.publicState() });
+  let scheduleOn = true;
+  try { scheduleOn = shouldDisplayBeOn(store.load()); } catch (e) { /* ignore */ }
+  res.json({ id: BOOT_ID, ...control.publicState(), scheduleOn });
 });
 
 // ---------- API: settings / events ----------
@@ -320,6 +406,8 @@ app.post('/api/data', requireEditor, sensitiveLimiter, (req, res) => {
     try { guard.snapshot(DATA_DIR, SNAP_DIR); } catch (snapErr) {
       console.warn('[storage] external snapshot failed after save', snapErr && snapErr.message ? snapErr.message : snapErr);
     }
+    try { mesh.refresh(); } catch (e) { /* ignore */ }
+    try { lastScheduleOn = null; enforceDisplaySchedule(); } catch (e) { /* ignore */ }
     // Don't echo the real password back to the editor
     const safeBrand = updated.branding && typeof updated.branding === 'object'
       ? { loadingLogo: updated.branding.loadingLogo || '', unitCrest: updated.branding.unitCrest || '' }
@@ -415,7 +503,11 @@ app.post('/api/branding/clear-logo', requireEditor, sensitiveLimiter, (req, res)
 });
 
 // Restart the dashboard process (editor only). Used after an update is staged on disk.
+// Sleep the room screens first so they go black immediately (no multi-second poll lag).
 app.post('/api/restart', requireEditor, sensitiveLimiter, (req, res) => {
+  try {
+    if (control && typeof control.sleepDisplay === 'function') control.sleepDisplay();
+  } catch (e) { /* ignore */ }
   res.json({ ok: true, message: 'Restarting…' });
   setTimeout(() => {
     try {
@@ -423,7 +515,7 @@ app.post('/api/restart', requireEditor, sensitiveLimiter, (req, res) => {
     } catch (e) {
       console.error('[restart] failed', e);
     }
-  }, 300);
+  }, 150);
 });
 
 
@@ -466,6 +558,7 @@ app.use(control.router);
 app.use(require('./routes/config')({ store, dataDir: DATA_DIR, snapDir: SNAP_DIR, requireEditor, limiter: sensitiveLimiter }));
 app.use(require('./routes/update')({ cwd: __dirname, dataDir: DATA_DIR, requireEditor, limiter: sensitiveLimiter }));
 app.use(require('./routes/timetree')({ requireEditor, limiter: sensitiveLimiter, calendar, store }));
+app.use(require('./routes/mesh')({ mesh, store, requireEditor, limiter: sensitiveLimiter }));
 
 // Never let an unexpected handler crash the process; log and return a safe response.
 app.use((err, req, res, next) => {

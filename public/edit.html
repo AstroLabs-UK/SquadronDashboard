@@ -1071,6 +1071,42 @@
   }
   #pinReauthModal .err { color: var(--raf-red, #C8102E); font-size: 13px; min-height: 1.2em; margin-bottom: 8px; }
   #pinReauthModal .actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* Grouped settings: collapse long pages into dropdown sections */
+  details.settings-group {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin: 14px 0;
+    padding: 0 14px 12px;
+  }
+  details.settings-group > summary {
+    cursor: pointer;
+    list-style: none;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--raf-navy);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 14px 4px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  details.settings-group > summary::-webkit-details-marker { display: none; }
+  details.settings-group > summary::before {
+    content: '▸';
+    display: inline-block;
+    transition: transform 0.15s ease;
+    color: var(--raf-blue);
+  }
+  details.settings-group[open] > summary::before { transform: rotate(90deg); }
+  details.settings-group > summary + * { margin-top: 4px; }
+  .day-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+  .day-chips label.check { margin: 0; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 13px; }
+  #meshPeers { font-size: 13px; color: var(--muted); line-height: 1.45; margin-top: 8px; }
+  #meshPeers .peer { padding: 6px 0; border-bottom: 1px solid var(--border); }
+  #meshPeers .peer:last-child { border-bottom: none; }
 </style>
 </head>
 <body>
@@ -1080,7 +1116,25 @@
 </header>
 <div class="content">
 
-<h2>General</h2>
+<div class="grid cols-2" style="margin-bottom:12px;align-items:end;">
+  <div>
+    <label for="settingsSearch">Search settings</label>
+    <input id="settingsSearch" placeholder="e.g. calendar, mesh, uniform…" oninput="filterSettingsGroups(this.value)">
+  </div>
+  <div>
+    <label for="presetSelect">Quick preset</label>
+    <select id="presetSelect" onchange="applyPreset(this.value); this.value='';">
+      <option value="">Apply a preset…</option>
+      <option value="parade">Parade night</option>
+      <option value="open">Open evening</option>
+      <option value="offline">Offline / minimal</option>
+    </select>
+  </div>
+</div>
+
+<details class="settings-group" open data-search="general theme location sleep schedule parade shutdown weather">
+<summary>General</summary>
+<h2 style="display:none">General</h2>
 <label for="unitTheme">Unit theme</label>
 <select id="unitTheme">
   <option value="rafac">RAF Air Cadets (RAFAC / ATC)</option>
@@ -1142,11 +1196,30 @@
   <input type="checkbox" id="autoShutdownPoweroff">
   Also shut down the computer
 </label>
-<p class="hint">By default the room screen goes black after the timer. Wake by powering the TV on (HDMI connect) or by opening /edit or /events and entering the PIN. Tick the box if the Pi should power off instead (timer set at boot).</p>
+<p class="hint">Default is <strong>sleep</strong> (black screen), not full shutdown. Wake by powering the TV on (HDMI) or opening /edit or /events with the PIN. Tick the box only if the Pi should power off instead.</p>
+
+<label class="check" style="margin-top:14px;">
+  <input type="checkbox" id="displayScheduleEnabled" checked>
+  Use weekly on-hours schedule
+</label>
+<p class="hint">When enabled, the room screen is awake only during the windows below (any days/times) and sleeps the rest of the time. Default: Monday &amp; Tuesday 19:00–21:30. Add as many windows as you need.</p>
+<div id="scheduleWindowsList"></div>
+<button class="add" type="button" onclick="addScheduleWindow()">+ Add time window</button>
+<div class="actions" style="margin-top:10px;">
+  <button type="button" class="primary" onclick="paradeNightNow()">Parade night now</button>
+  <button type="button" class="add" onclick="clearParadeOverride()">Clear parade override</button>
+</div>
+<p class="hint" id="paradeStatus">Keeps the screen awake until a chosen end time (or +2.5 hours).</p>
+
 <label for="weatherEmbedCode">Weather embed</label>
 <textarea id="weatherEmbedCode" rows="2" placeholder="Optional — blank uses built-in weather"></textarea>
+</details>
 
-<h2>Calendar</h2>
+<details class="settings-group" open data-search="calendar events ics timetree">
+<summary>Calendar</summary>
+<p class="hint" style="margin-top:0">Link as many calendars as you like. They all run at the same time and their events are merged into one list on the board.</p>
+<!-- calendar body continues -->
+<h2 style="display:none">Calendar</h2>
 <p class="hint">Link as many calendars as you like. They all run at the same time and their events are merged into one list on the board. An event's note becomes its description, and its link becomes the QR code next to it.</p>
 
 <div id="calAccounts"></div>
@@ -1179,8 +1252,10 @@
   <button class="add" type="button" onclick="testCalendar()">Test calendar</button>
 </div>
 <div id="calendarTestResult" class="hint"></div>
+</details>
 
-<h2>Widgets</h2>
+<details class="settings-group" open>
+<summary>Widgets &amp; embeds</summary>
 <div class="checks">
   <label class="check"><input type="checkbox" id="w-leaderboard"> Leaderboard</label>
   <label class="check"><input type="checkbox" id="w-news"> News (BBC)</label>
@@ -1194,9 +1269,11 @@
 <label>Extra embeds</label>
 <div id="customWidgets"></div>
 <button class="add" type="button" onclick="addWidget()">+ Add embed</button>
+</details>
 
-<h2>Chain of Command</h2>
-<p class="hint">People are arranged by <strong>level</strong> (top = Level 1). Everyone on a level reports to the level above — no per-person “reports to”. Click a person to edit their details. Drag people between levels. On desktop, drag the ⋮⋮ handle to reorder levels. On mobile, use ▲ ▼. People are auto-sorted by rank within each level. On mobile, tap a person to edit in a full-screen sheet.</p>
+<details class="settings-group">
+<summary>Chain of Command</summary>
+<p class="hint">People are arranged by <strong>level</strong> (top = Level 1). Everyone on a level reports to the level above. Click a person to edit. Drag between levels.</p>
 <div id="cocBuilder" class="coc-builder"></div>
 <div class="actions coc-toolbar">
   <button class="add" type="button" onclick="cocAddPerson()">+ Add person</button>
@@ -1233,30 +1310,32 @@
   </div>
 </div>
 
-<h2>Banner</h2>
+</details>
+
+<details class="settings-group" open data-search="banner custom board html notice">
+<summary>Banner &amp; custom boards</summary>
 <label class="check"><input type="checkbox" id="importantInfoEnabled"> Show banner on display</label>
 <label for="importantInfoTitle">Title</label>
 <input id="importantInfoTitle" placeholder="IMPORTANT INFORMATION">
 <label for="importantInfoMessage">Message</label>
 <textarea id="importantInfoMessage" rows="2" placeholder="Banner text"></textarea>
 
-<h2>Custom board</h2>
-<p class="hint">A rotating panel with your own heading and text. Text scales to fill the panel on the room screen.</p>
-<label class="check"><input type="checkbox" id="customBoardEnabled"> Show custom board on display</label>
-<label for="customBoardHeading">Heading</label>
-<input id="customBoardHeading" placeholder="e.g. Notice / Orders of the Day" maxlength="120">
-<label for="customBoardText">Text</label>
-<textarea id="customBoardText" rows="5" placeholder="Write the message that should appear on the room screen. It will grow or shrink to fit the panel."></textarea>
+<p class="hint" style="margin-top:16px">Custom boards rotate on the room screen. Use plain text (auto-scales) or custom HTML (scripts stripped).</p>
+<div id="customBoardsList"></div>
+<button class="add" type="button" onclick="addCustomBoard()">+ Add board</button>
+</details>
 
+<details class="settings-group">
+<summary>Events &amp; uniform</summary>
 <div class="split-eu">
   <section>
-    <h2>Events</h2>
-    <p class="hint">Optional link on an event shows as a QR code next to it on the room screen. Manage events only at <a href="/events">/events</a>.</p>
+    <h2 style="margin-top:0">Events</h2>
+    <p class="hint">Optional link on an event shows as a QR code. Manage at <a href="/events">/events</a>.</p>
     <div id="eventsContainer"></div>
     <button class="add" type="button" onclick="addEvent()">+ Add event</button>
   </section>
   <section>
-    <h2>Uniform</h2>
+    <h2 style="margin-top:0">Uniform</h2>
     <div id="uniformContainer"></div>
     <button class="add" type="button" onclick="addUniform()">+ Add day</button>
   </section>
@@ -1270,8 +1349,10 @@
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg><span>Collapse</span>
   </button>
 </div>
+</details>
 
-<h2>Screens</h2>
+<details class="settings-group">
+<summary>Screens &amp; notices</summary>
 <label for="noticeText">Message</label>
 <input id="noticeText" maxlength="300" placeholder="Shown on all displays">
 <label for="noticeMinutes">Minutes</label>
@@ -1282,9 +1363,37 @@
   <button class="add" type="button" onclick="controlAction('reload')">Reload</button>
 </div>
 <div id="controlStatus" class="hint"></div>
+</details>
 
-<h2>Export &amp; upload settings</h2>
-<p class="hint"><strong>Export settings</strong> downloads a JSON file (theme, widgets, calendar, chain of command, loading logo, etc.). TimeTree passwords are stripped for safety. <strong>Upload settings</strong> restores from a previously exported file. On-device copies: <code>data/data.json</code>, <code>data/data.backup.json</code>, and <code>sqndash-data-backup/</code>.</p>
+<details class="settings-group">
+<summary>Multi-screen mesh</summary>
+<p class="hint">Link several room screens on the same network. One device is the <strong>host</strong> and shares settings; others are <strong>followers</strong> that still run their own dashboard on localhost and pull settings. If the host is offline, followers try other known hosts by priority (like a simple DNS failover).</p>
+<label class="check"><input type="checkbox" id="meshEnabled"> Enable mesh</label>
+<label for="meshRole">Role</label>
+<select id="meshRole">
+  <option value="solo">Solo (no sharing)</option>
+  <option value="host">Host (share settings)</option>
+  <option value="follower">Follower (pull settings)</option>
+</select>
+<label for="meshGroupId">Group name</label>
+<input id="meshGroupId" placeholder="squadron" maxlength="40">
+<label for="meshHostUrl">Host URL (followers)</label>
+<input id="meshHostUrl" placeholder="http://192.168.1.10:3000" inputmode="url">
+<label for="meshPriority">Priority (higher wins if host is down)</label>
+<input id="meshPriority" type="number" min="0" max="1000" value="10" inputmode="numeric">
+<label for="meshKnownHosts">Other host URLs (one per line)</label>
+<textarea id="meshKnownHosts" rows="2" placeholder="http://192.168.1.11:3000"></textarea>
+<div class="actions" style="margin-top:8px;">
+  <button type="button" class="add" onclick="refreshMeshStatus()">Scan network</button>
+  <button type="button" class="add" onclick="pullMeshNow()">Pull from host now</button>
+</div>
+<div id="meshStatus" class="hint">Mesh off</div>
+<div id="meshPeers"></div>
+</details>
+
+<details class="settings-group">
+<summary>Backup &amp; branding</summary>
+<p class="hint"><strong>Export</strong> downloads JSON. <strong>Upload</strong> restores. On-device: <code>data/data.json</code>, <code>data/data.backup.json</code>.</p>
 <div class="actions">
   <button class="primary" type="button" id="exportSettingsBtn" onclick="exportSettings()">Export settings</button>
   <button class="primary" type="button" id="uploadSettingsBtn" onclick="document.getElementById('importFile').click()">Upload settings</button>
@@ -1293,7 +1402,7 @@
 <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="importConfig(this)">
 <div id="backupStatus" class="hint"></div>
 
-<h2>Loading logo</h2>
+<p class="hint" style="margin-top:16px"><strong>Loading logo</strong> — PNG with transparent background works best.</p>
 <p class="hint"><strong>Best format: PNG with a transparent background</strong> (square works best). JPG will show a solid box on the cream loading screen. SVG is accepted too. Images are <strong>resized on upload</strong> and replace any previous logo (the old one is discarded).</p>
 <div class="person-photo-row" style="margin-top:8px;">
   <img id="loadingLogoPreview" class="person-photo-preview" alt="" style="border-radius:8px;width:72px;height:72px;object-fit:contain;background:repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 50% / 12px 12px;">
@@ -1306,9 +1415,10 @@
   </div>
 </div>
 <div id="loadingLogoStatus" class="hint"></div>
+</details>
 
 <p class="hint" id="versionInfo" style="margin-top:18px;">Checking version…</p>
-<p class="hint">Force update downloads new code to disk only — the display keeps running until you restart (or reboot). Use <strong>Restart now</strong> after an update if you want it applied immediately.</p>
+<p class="hint">Force update downloads new code and sends room screens to the updating page. Use <strong>Restart now</strong> after an update when you want the new version applied immediately.</p>
 <div id="updateStatus"></div>
 <div class="actions" style="margin-top:8px;">
   <button type="button" class="primary" id="restartAfterUpdateBtn" onclick="restartDashboard()">Restart now</button>
@@ -2704,6 +2814,18 @@ function collectPayload() {
     calendarAccounts: calAccounts.map(accountPayload),
     autoShutdownMinutes: parseInt(document.getElementById('autoShutdownMinutes').value, 10) || 150,
     autoShutdownMode: document.getElementById('autoShutdownPoweroff').checked ? 'poweroff' : 'sleep',
+    displaySchedule: {
+      enabled: document.getElementById('displayScheduleEnabled').checked,
+      windows: collectScheduleWindows()
+    },
+    mesh: {
+      enabled: document.getElementById('meshEnabled').checked,
+      role: document.getElementById('meshRole').value || 'solo',
+      groupId: document.getElementById('meshGroupId').value || 'squadron',
+      hostUrl: document.getElementById('meshHostUrl').value || '',
+      priority: parseInt(document.getElementById('meshPriority').value, 10) || 10,
+      knownHosts: (document.getElementById('meshKnownHosts').value || '').split(/\n+/).map(s => s.trim()).filter(Boolean)
+    },
     instagramEmbedCode: document.getElementById('instagramEmbedCode').value,
     weatherEmbedCode: document.getElementById('weatherEmbedCode').value,
     layout: document.getElementById('layout').value,
@@ -2727,11 +2849,8 @@ function collectPayload() {
       title: document.getElementById('importantInfoTitle').value,
       message: document.getElementById('importantInfoMessage').value
     },
-    customBoard: {
-      enabled: document.getElementById('customBoardEnabled').checked,
-      heading: document.getElementById('customBoardHeading').value,
-      text: document.getElementById('customBoardText').value
-    },
+    customBoard: { enabled: false, heading: '', text: '' },
+    customBoards: collectCustomBoards(),
     events: [...document.querySelectorAll('#eventsContainer .event-row')].map(r => ({
       title: r.querySelector('.ev-title').value,
       date: r.querySelector('.ev-date').value,
@@ -2861,6 +2980,20 @@ async function load() {
   document.getElementById('calendarDays').value = data.calendarDays || 60;
   document.getElementById('autoShutdownMinutes').value = data.autoShutdownMinutes || 150;
   document.getElementById('autoShutdownPoweroff').checked = data.autoShutdownMode === 'poweroff';
+  const sched = data.displaySchedule || {};
+  document.getElementById('displayScheduleEnabled').checked = sched.enabled !== false;
+  renderScheduleWindows(Array.isArray(sched.windows) && sched.windows.length
+    ? sched.windows
+    : [{ days: [1, 2], start: '19:00', end: '21:30' }]);
+  updateParadeStatus(data.paradeOverrideUntil);
+  const mesh = data.mesh || {};
+  document.getElementById('meshEnabled').checked = !!mesh.enabled;
+  document.getElementById('meshRole').value = mesh.role || 'solo';
+  document.getElementById('meshGroupId').value = mesh.groupId || 'squadron';
+  document.getElementById('meshHostUrl').value = mesh.hostUrl || '';
+  document.getElementById('meshPriority').value = mesh.priority != null ? mesh.priority : 10;
+  document.getElementById('meshKnownHosts').value = Array.isArray(mesh.knownHosts) ? mesh.knownHosts.join('\n') : '';
+  setTimeout(refreshMeshStatus, 500);
   document.getElementById('instagramEmbedCode').value = data.instagramEmbedCode || '';
   document.getElementById('weatherEmbedCode').value = data.weatherEmbedCode || '';
   document.getElementById('layout').value = data.layout || 'auto';
@@ -2875,10 +3008,12 @@ async function load() {
   document.getElementById('importantInfoEnabled').checked = !!info.enabled;
   document.getElementById('importantInfoTitle').value = info.title || '';
   document.getElementById('importantInfoMessage').value = info.message || '';
-  const cb = data.customBoard || {};
-  document.getElementById('customBoardEnabled').checked = !!cb.enabled;
-  document.getElementById('customBoardHeading').value = cb.heading || '';
-  document.getElementById('customBoardText').value = cb.text || '';
+  let boards = Array.isArray(data.customBoards) ? data.customBoards.slice() : [];
+  const legacy = data.customBoard || {};
+  if (!boards.length && legacy && (legacy.enabled || legacy.heading || legacy.text)) {
+    boards = [{ id: 'legacy', enabled: !!legacy.enabled, name: 'Custom board', title: legacy.heading || '', mode: 'text', heading: legacy.heading || '', text: legacy.text || '', html: '' }];
+  }
+  renderCustomBoards(boards);
   const ec = document.getElementById('eventsContainer'); ec.innerHTML = '';
   (data.events || []).forEach(e => ec.appendChild(eventRow(e)));
   const uc = document.getElementById('uniformContainer'); uc.innerHTML = '';
@@ -3465,6 +3600,206 @@ function controlStatus(text, isError) {
   el.style.color = isError ? 'var(--raf-red)' : 'var(--raf-navy)';
   el.textContent = text;
   setTimeout(() => { el.textContent = ''; }, 5000);
+}
+const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function scheduleWindowRow(w = {}) {
+  const days = Array.isArray(w.days) ? w.days.map(Number) : [1, 2];
+  const div = document.createElement('div');
+  div.className = 'event-row schedule-window';
+  div.innerHTML =
+    '<div class="grid cols-2">' +
+      '<div><label>On from</label><input type="time" class="sw-start" value="' + (w.start || '19:00') + '"></div>' +
+      '<div><label>Until</label><input type="time" class="sw-end" value="' + (w.end || '21:30') + '"></div>' +
+    '</div>' +
+    '<label>Days</label><div class="day-chips sw-days">' +
+      DAY_LABELS.map((lab, i) =>
+        '<label class="check"><input type="checkbox" value="' + i + '"' + (days.includes(i) ? ' checked' : '') + '> ' + lab + '</label>'
+      ).join('') +
+    '</div>' +
+    '<button type="button" class="danger" style="margin-top:8px;" onclick="this.closest(\'.schedule-window\').remove()">Remove window</button>';
+  return div;
+}
+function renderScheduleWindows(list) {
+  const box = document.getElementById('scheduleWindowsList');
+  if (!box) return;
+  box.innerHTML = '';
+  (list && list.length ? list : [{ days: [1, 2], start: '19:00', end: '21:30' }]).forEach(w => box.appendChild(scheduleWindowRow(w)));
+}
+function addScheduleWindow() {
+  document.getElementById('scheduleWindowsList').appendChild(scheduleWindowRow({ days: [1, 2], start: '19:00', end: '21:30' }));
+}
+function collectScheduleWindows() {
+  return [...document.querySelectorAll('#scheduleWindowsList .schedule-window')].map(row => ({
+    days: [...row.querySelectorAll('.sw-days input:checked')].map(el => parseInt(el.value, 10)),
+    start: row.querySelector('.sw-start').value || '19:00',
+    end: row.querySelector('.sw-end').value || '21:30'
+  })).filter(w => w.days.length);
+}
+
+function newBoardId() { return 'cb' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+function customBoardRow(b = {}) {
+  const div = document.createElement('div');
+  div.className = 'event-row custom-board-row';
+  div.dataset.id = b.id || newBoardId();
+  const mode = b.mode === 'html' ? 'html' : 'text';
+  div.innerHTML =
+    '<label class="check"><input type="checkbox" class="cb-enabled"' + (b.enabled !== false ? ' checked' : '') + '> Show on display</label>' +
+    '<label>Name (editor only)</label><input class="cb-name" value="' + String(b.name || '').replace(/"/g, '&quot;') + '" placeholder="e.g. Orders">' +
+    '<label>Carousel title</label><input class="cb-title" value="' + String(b.title || '').replace(/"/g, '&quot;') + '" placeholder="Shown above the panel">' +
+    '<label>Type</label><select class="cb-mode"><option value="text"' + (mode === 'text' ? ' selected' : '') + '>Text (scales to fit)</option><option value="html"' + (mode === 'html' ? ' selected' : '') + '>Custom HTML</option></select>' +
+    '<div class="cb-text-fields">' +
+      '<label>Heading</label><input class="cb-heading" maxlength="120" value="' + String(b.heading || '').replace(/"/g, '&quot;') + '">' +
+      '<label>Text</label><textarea class="cb-text" rows="3">' + String(b.text || '') + '</textarea>' +
+    '</div>' +
+    '<div class="cb-html-fields" style="display:none">' +
+      '<label>HTML</label><textarea class="cb-html" rows="6" placeholder="<h1>Hello</h1><p>Scripts are stripped.</p>">' + String(b.html || '') + '</textarea>' +
+      '<p class="hint">Scripts, iframes and event handlers are removed for safety.</p>' +
+    '</div>' +
+    '<button type="button" class="danger" style="margin-top:8px;" onclick="this.closest(\'.custom-board-row\').remove()">Remove board</button>';
+  const modeSel = div.querySelector('.cb-mode');
+  function syncMode() {
+    const html = modeSel.value === 'html';
+    div.querySelector('.cb-text-fields').style.display = html ? 'none' : '';
+    div.querySelector('.cb-html-fields').style.display = html ? '' : 'none';
+  }
+  modeSel.addEventListener('change', syncMode);
+  syncMode();
+  return div;
+}
+function renderCustomBoards(list) {
+  const box = document.getElementById('customBoardsList');
+  if (!box) return;
+  box.innerHTML = '';
+  (list || []).forEach(b => box.appendChild(customBoardRow(b)));
+}
+function addCustomBoard() {
+  document.getElementById('customBoardsList').appendChild(customBoardRow({ enabled: true, mode: 'text' }));
+}
+function collectCustomBoards() {
+  return [...document.querySelectorAll('#customBoardsList .custom-board-row')].map(r => ({
+    id: r.dataset.id,
+    enabled: r.querySelector('.cb-enabled').checked,
+    name: r.querySelector('.cb-name').value,
+    title: r.querySelector('.cb-title').value,
+    mode: r.querySelector('.cb-mode').value === 'html' ? 'html' : 'text',
+    heading: r.querySelector('.cb-heading').value,
+    text: r.querySelector('.cb-text').value,
+    html: r.querySelector('.cb-html').value
+  }));
+}
+
+function filterSettingsGroups(q) {
+  q = String(q || '').trim().toLowerCase();
+  document.querySelectorAll('details.settings-group').forEach(d => {
+    if (!q) { d.style.display = ''; return; }
+    const hay = ((d.getAttribute('data-search') || '') + ' ' + (d.querySelector('summary')?.textContent || '')).toLowerCase();
+    const match = hay.includes(q) || d.textContent.toLowerCase().includes(q);
+    d.style.display = match ? '' : 'none';
+    if (match) d.open = true;
+  });
+}
+
+function applyPreset(name) {
+  if (!name) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
+  if (name === 'parade') {
+    set('w-leaderboard', true); set('w-news', false); set('w-events', true);
+    set('w-uniform', true); set('w-instagram', false); set('w-chainOfCommand', true);
+    set('importantInfoEnabled', true);
+    const t = document.getElementById('importantInfoTitle'); if (t && !t.value) t.value = 'PARADE NIGHT';
+  } else if (name === 'open') {
+    set('w-leaderboard', true); set('w-news', true); set('w-events', true);
+    set('w-uniform', false); set('w-instagram', true); set('w-chainOfCommand', true);
+    set('importantInfoEnabled', true);
+    const t = document.getElementById('importantInfoTitle'); if (t) t.value = 'WELCOME';
+  } else if (name === 'offline') {
+    set('w-leaderboard', true); set('w-news', false); set('w-events', true);
+    set('w-uniform', true); set('w-instagram', false); set('w-chainOfCommand', false);
+    set('importantInfoEnabled', false);
+  }
+  markDirty();
+}
+
+function updateParadeStatus(until) {
+  const el = document.getElementById('paradeStatus');
+  if (!el) return;
+  const n = Number(until);
+  if (Number.isFinite(n) && n > Date.now()) {
+    el.textContent = 'Parade override active until ' + new Date(n).toLocaleString('en-GB');
+  } else {
+    el.textContent = 'Keeps the screen awake until a chosen end time (or +2.5 hours).';
+  }
+}
+async function paradeNightNow() {
+  const end = prompt('Keep the screen awake until (HH:MM, 24h). Leave blank for +2.5 hours from now.', '21:30');
+  if (end === null) return;
+  const body = end.trim() ? { action: 'parade-now', until: end.trim() } : { action: 'parade-now', minutes: 150 };
+  try {
+    const res = await fetch('/api/control', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { alert(j.error || 'Failed'); return; }
+    updateParadeStatus(j.until);
+    alert('Parade night mode on — screen will stay awake until the chosen time.');
+  } catch (e) { alert(e.message || String(e)); }
+}
+async function clearParadeOverride() {
+  try {
+    await fetch('/api/control', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'clear-parade' })
+    });
+    updateParadeStatus(0);
+  } catch (e) { /* ignore */ }
+}
+
+async function refreshMeshStatus() {
+  const st = document.getElementById('meshStatus');
+  const peersEl = document.getElementById('meshPeers');
+  if (!st) return;
+  try {
+    const res = await fetch('/api/mesh/status', { cache: 'no-store', credentials: 'same-origin' });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      st.textContent = body.error || 'Could not read mesh status';
+      return;
+    }
+    const lines = [];
+    lines.push(body.enabled ? ('Mesh on · role ' + (body.role || 'solo')) : 'Mesh off');
+    if (body.localIp) lines.push('This device: ' + body.localIp + (body.localPort ? (':' + body.localPort) : ''));
+    if (body.lastPullHost) lines.push('Last pull: ' + body.lastPullHost);
+    st.textContent = lines.join(' · ');
+    if (peersEl) {
+      const peers = body.peers || [];
+      if (!peers.length) {
+        peersEl.innerHTML = '<div class="peer">No other screens discovered yet. Enable mesh on each device and wait a few seconds.</div>';
+      } else {
+        peersEl.innerHTML = peers.map(p =>
+          '<div class="peer"><strong>' + (p.hostname || p.ip) + '</strong> — ' +
+          p.ip + ':' + p.port + ' · ' + (p.role || 'solo') + ' · priority ' + (p.priority != null ? p.priority : '') +
+          '</div>'
+        ).join('');
+      }
+    }
+  } catch (e) {
+    st.textContent = e.message || String(e);
+  }
+}
+async function pullMeshNow() {
+  const st = document.getElementById('meshStatus');
+  try {
+    const res = await fetch('/api/mesh/pull', { method: 'POST', credentials: 'same-origin' });
+    const body = await res.json().catch(() => ({}));
+    if (st) st.textContent = body.ok ? ('Pulled from ' + (body.host || 'host')) : (body.error || 'Pull failed');
+    if (body.ok) setTimeout(() => location.reload(), 800);
+  } catch (e) {
+    if (st) st.textContent = e.message || String(e);
+  }
 }
 async function controlAction(action, extra) {
   try {

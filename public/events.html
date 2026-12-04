@@ -270,6 +270,16 @@ function collectPayload() {
       heading: document.getElementById('customBoardHeading').value,
       text: document.getElementById('customBoardText').value
     },
+    customBoards: document.getElementById('customBoardEnabled').checked ? [{
+      id: 'events-board',
+      enabled: true,
+      name: 'Custom board',
+      title: document.getElementById('customBoardHeading').value || 'Notice',
+      mode: 'text',
+      heading: document.getElementById('customBoardHeading').value,
+      text: document.getElementById('customBoardText').value,
+      html: ''
+    }] : [],
     events: [...document.querySelectorAll('#eventsContainer .event-row')].map(r => ({
       title: r.querySelector('.ev-title').value,
       date: r.querySelector('.ev-date').value,

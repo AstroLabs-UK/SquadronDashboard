@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const accounts = require('./lib/accounts');
+const { sanitizeHtml } = require('./lib/sanitizeHtml');
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 function isValidTimeZone(tz) {
@@ -64,6 +65,32 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       location: { ...defaults.location, ...(d.location && typeof d.location === 'object' ? d.location : {}) },
       importantInfo: { ...defaults.importantInfo, ...(d.importantInfo && typeof d.importantInfo === 'object' ? d.importantInfo : {}) },
       customBoard: { ...(defaults.customBoard || { enabled: false, heading: '', text: '' }), ...(d.customBoard && typeof d.customBoard === 'object' ? d.customBoard : {}) },
+      customBoards: Array.isArray(d.customBoards)
+        ? d.customBoards
+        : (Array.isArray(defaults.customBoards) ? defaults.customBoards : []),
+      paradeOverrideUntil: Number.isFinite(Number(d.paradeOverrideUntil)) ? Number(d.paradeOverrideUntil) : (defaults.paradeOverrideUntil || 0),
+      displaySchedule: {
+        enabled: true,
+        windows: [{ days: [1, 2], start: '19:00', end: '21:30' }],
+        ...(defaults.displaySchedule || {}),
+        ...(d.displaySchedule && typeof d.displaySchedule === 'object' ? d.displaySchedule : {}),
+        windows: Array.isArray(d.displaySchedule && d.displaySchedule.windows)
+          ? d.displaySchedule.windows
+          : ((defaults.displaySchedule && defaults.displaySchedule.windows) || [{ days: [1, 2], start: '19:00', end: '21:30' }])
+      },
+      mesh: {
+        enabled: false,
+        role: 'solo',
+        groupId: 'squadron',
+        hostUrl: '',
+        priority: 10,
+        knownHosts: [],
+        ...(defaults.mesh || {}),
+        ...(d.mesh && typeof d.mesh === 'object' ? d.mesh : {}),
+        knownHosts: Array.isArray(d.mesh && d.mesh.knownHosts)
+          ? d.mesh.knownHosts
+          : ((defaults.mesh && defaults.mesh.knownHosts) || [])
+      },
       widgets: { ...defaults.widgets, ...(d.widgets && typeof d.widgets === 'object' ? d.widgets : {}) },
       uniform: { ...defaults.uniform, ...(d.uniform && typeof d.uniform === 'object' ? d.uniform : {}) },
       customWidgets: Array.isArray(d.customWidgets) ? d.customWidgets : defaults.customWidgets,
@@ -267,7 +294,7 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       out.importantInfo = next;
     }
 
-    // Custom text board (heading + body that scales to fit the rotating pane)
+    // Custom text board (legacy single board — still accepted)
     const board = incoming.customBoard;
     if (board && typeof board === 'object') {
       const next = { ...(current.customBoard || { enabled: false, heading: '', text: '' }) };
@@ -275,6 +302,70 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       if (isStr(board.heading)) next.heading = board.heading.slice(0, 120);
       if (isStr(board.text)) next.text = board.text.slice(0, 4000);
       out.customBoard = next;
+    }
+
+    // Multiple named custom boards (text or sanitized HTML)
+    if (Array.isArray(incoming.customBoards)) {
+      const seen = new Set();
+      out.customBoards = incoming.customBoards
+        .filter(b => b && typeof b === 'object')
+        .slice(0, 12)
+        .map(b => {
+          let id = isStr(b.id) && /^[A-Za-z0-9_-]{1,40}$/.test(b.id) ? b.id : null;
+          if (!id || seen.has(id)) id = 'cb' + crypto.randomBytes(4).toString('hex');
+          seen.add(id);
+          const mode = b.mode === 'html' ? 'html' : 'text';
+          return {
+            id,
+            enabled: b.enabled !== false,
+            name: String(b.name ?? '').slice(0, 80),
+            title: String(b.title ?? '').slice(0, 80),
+            mode,
+            heading: String(b.heading ?? '').slice(0, 120),
+            text: String(b.text ?? '').slice(0, 4000),
+            html: sanitizeHtml(String(b.html ?? '').slice(0, 50000))
+          };
+        });
+    }
+
+    if (incoming.paradeOverrideUntil != null) {
+      const n = Number(incoming.paradeOverrideUntil);
+      if (Number.isFinite(n) && n >= 0) out.paradeOverrideUntil = Math.round(n);
+    }
+
+    // Weekly display on-hours (sleep outside these windows)
+    const sched = incoming.displaySchedule;
+    if (sched && typeof sched === 'object') {
+      const next = { ...(current.displaySchedule || { enabled: true, windows: [] }) };
+      if (typeof sched.enabled === 'boolean') next.enabled = sched.enabled;
+      if (Array.isArray(sched.windows)) {
+        next.windows = sched.windows
+          .filter(w => w && typeof w === 'object')
+          .slice(0, 14)
+          .map(w => ({
+            days: Array.isArray(w.days) ? w.days.map(Number).filter(d => d >= 0 && d <= 6).slice(0, 7) : [],
+            start: String(w.start || '').slice(0, 5),
+            end: String(w.end || '').slice(0, 5)
+          }))
+          .filter(w => w.days.length && /^\d{1,2}:\d{2}$/.test(w.start) && /^\d{1,2}:\d{2}$/.test(w.end));
+      }
+      out.displaySchedule = next;
+    }
+
+    // Multi-screen mesh
+    const meshIn = incoming.mesh;
+    if (meshIn && typeof meshIn === 'object') {
+      const next = { ...(current.mesh || { enabled: false, role: 'solo', groupId: 'squadron', hostUrl: '', priority: 10, knownHosts: [] }) };
+      if (typeof meshIn.enabled === 'boolean') next.enabled = meshIn.enabled;
+      if (meshIn.role === 'host' || meshIn.role === 'follower' || meshIn.role === 'solo') next.role = meshIn.role;
+      if (isStr(meshIn.groupId)) next.groupId = meshIn.groupId.trim().slice(0, 40) || 'squadron';
+      if (isStr(meshIn.hostUrl)) next.hostUrl = meshIn.hostUrl.trim().slice(0, 200);
+      const pri = Number(meshIn.priority);
+      if (Number.isFinite(pri) && pri >= 0 && pri <= 1000) next.priority = Math.round(pri);
+      if (Array.isArray(meshIn.knownHosts)) {
+        next.knownHosts = meshIn.knownHosts.map(h => String(h).trim()).filter(Boolean).slice(0, 20);
+      }
+      out.mesh = next;
     }
 
     // Which built-in widgets appear in the carousel
