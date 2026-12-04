@@ -577,16 +577,22 @@
     pointer-events: none;
     align-items: center;
     justify-content: center;
+    opacity: 0;
+    transition: opacity 1.4s ease;
   }
-  #displaySleep.on { display: flex; }
+  #displaySleep.on {
+    display: flex;
+  }
+  #displaySleep.opaque {
+    opacity: 1;
+  }
   #displaySleep .sleep-logo {
     width: min(40vw, 220px);
     aspect-ratio: 1;
     opacity: 0;
-    transition: opacity 1.1s ease;
+    transition: opacity 0.9s ease;
   }
   #displaySleep .sleep-logo.show { opacity: 1; }
-  #displaySleep .sleep-logo.fade-out { opacity: 0; transition-duration: 1.4s; }
   #displaySleep img { width: 100%; height: 100%; object-fit: contain; display: block; }
 
 body.loading-active
@@ -2371,59 +2377,141 @@ bootAfterLoading();
 //   - checked via /api/boot below
 let sleepFadeTimer = null;
 let displayReady = false;          // true only after loading finishes and the board is shown
-let pendingScheduleSleep = false;  // schedule said "off" before the board was ready
+let pendingScheduleSleep = false;
+let sleepAnimating = false;        // true while sleep or wake transition is running
 
-function enterDisplaySleep() {
-  if (autoShutdownMode !== 'sleep') return;
-  if (sleepActive) return;
-  sleepActive = true;
-  const el = document.getElementById('displaySleep');
-  const logo = document.getElementById('sleepLogo');
-  if (!el) return;
-  // 1) Black cover first — never leave a half-drawn UI on screen
-  el.classList.add('on');
+function clearSleepTimers() {
+  if (sleepFadeTimer) { clearTimeout(sleepFadeTimer); sleepFadeTimer = null; }
+}
+
+function prepareSleepLogo(logo) {
   if (!logo) return;
-  logo.classList.remove('show', 'fade-out');
+  logo.classList.remove('show');
   logo.style.transition = 'none';
   logo.style.opacity = '0';
   try {
     const img = logo.querySelector('img');
     if (img && window.__loadingLogoSrc) img.src = window.__loadingLogoSrc;
   } catch (e) { /* keep default */ }
-  if (sleepFadeTimer) clearTimeout(sleepFadeTimer);
   void logo.offsetWidth;
-  // 2) Logo appears (same feel as the end of the loading sequence), then 3) fades away
-  requestAnimationFrame(() => {
-    logo.style.transition = 'opacity 0.9s ease';
-    logo.classList.add('show');
-    logo.style.opacity = '1';
-    sleepFadeTimer = setTimeout(() => {
-      // brief hold like the loading end pulse, then fade out
-      logo.style.transition = 'opacity 1.25s ease';
-      logo.classList.add('fade-out');
-      logo.style.opacity = '0';
-      sleepFadeTimer = setTimeout(() => {
-        logo.classList.remove('show', 'fade-out');
-        logo.style.opacity = '';
-        logo.style.transition = '';
-        sleepFadeTimer = null;
-      }, 1400);
-    }, 1600);
-  });
 }
-function exitDisplaySleep() {
-  sleepActive = false;
-  pendingScheduleSleep = false;
-  if (sleepFadeTimer) { clearTimeout(sleepFadeTimer); sleepFadeTimer = null; }
+
+/** Sleep: fade black in (dashboard dims) → logo in → hold 2s → logo out → stay black */
+function enterDisplaySleep() {
+  if (autoShutdownMode !== 'sleep') return;
+  if (sleepActive && !sleepAnimating) return;
+  sleepActive = true;
+  sleepAnimating = true;
+  clearSleepTimers();
   const el = document.getElementById('displaySleep');
   const logo = document.getElementById('sleepLogo');
-  if (logo) {
-    logo.classList.remove('show', 'fade-out');
-    logo.style.opacity = '';
-    logo.style.transition = '';
+  if (!el) { sleepAnimating = false; return; }
+
+  prepareSleepLogo(logo);
+
+  // Start transparent so the board is still visible under a rising black
+  el.style.transition = 'none';
+  el.style.opacity = '0';
+  el.classList.add('on');
+  el.classList.remove('opaque');
+  void el.offsetWidth;
+
+  // 1) Fade black 0 → 1 (background gently disappears)
+  requestAnimationFrame(() => {
+    el.style.transition = 'opacity 1.4s ease';
+    el.classList.add('opaque');
+    el.style.opacity = '1';
+
+    // 2) After black is mostly up, bring the logo in
+    sleepFadeTimer = setTimeout(() => {
+      if (!logo) { sleepAnimating = false; return; }
+      logo.style.transition = 'opacity 0.9s ease';
+      logo.classList.add('show');
+      logo.style.opacity = '1';
+
+      // 3) Hold logo ~2s, then fade logo out; stay pure black
+      sleepFadeTimer = setTimeout(() => {
+        logo.style.transition = 'opacity 1.1s ease';
+        logo.style.opacity = '0';
+        sleepFadeTimer = setTimeout(() => {
+          logo.classList.remove('show');
+          logo.style.opacity = '';
+          logo.style.transition = '';
+          sleepFadeTimer = null;
+          sleepAnimating = false;
+        }, 1200);
+      }, 2000);
+    }, 1400);
+  });
+}
+
+/** Wake: logo in on black → hold 2s → logo out → fade black away into dashboard */
+function exitDisplaySleep() {
+  pendingScheduleSleep = false;
+  clearSleepTimers();
+  const el = document.getElementById('displaySleep');
+  const logo = document.getElementById('sleepLogo');
+  if (!el) {
+    sleepActive = false;
+    sleepAnimating = false;
+    scheduleDisplaySleep();
+    return;
   }
-  if (el) el.classList.remove('on');
-  scheduleDisplaySleep();
+
+  // If we were never fully asleep / overlay not shown, just clear
+  if (!el.classList.contains('on')) {
+    sleepActive = false;
+    sleepAnimating = false;
+    scheduleDisplaySleep();
+    return;
+  }
+
+  sleepAnimating = true;
+  sleepActive = false;
+
+  // Ensure fully black under the wake sequence
+  el.classList.add('on', 'opaque');
+  el.style.transition = 'none';
+  el.style.opacity = '1';
+  prepareSleepLogo(logo);
+  void el.offsetWidth;
+
+  requestAnimationFrame(() => {
+    // 1) Logo fades in on black
+    if (logo) {
+      logo.style.transition = 'opacity 0.9s ease';
+      logo.classList.add('show');
+      logo.style.opacity = '1';
+    }
+
+    // 2) Hold 2s
+    sleepFadeTimer = setTimeout(() => {
+      // 3) Logo out
+      if (logo) {
+        logo.style.transition = 'opacity 1.0s ease';
+        logo.style.opacity = '0';
+      }
+      sleepFadeTimer = setTimeout(() => {
+        if (logo) {
+          logo.classList.remove('show');
+          logo.style.opacity = '';
+          logo.style.transition = '';
+        }
+        // 4) Fade black away → dashboard visible underneath
+        el.style.transition = 'opacity 1.4s ease';
+        el.classList.remove('opaque');
+        el.style.opacity = '0';
+        sleepFadeTimer = setTimeout(() => {
+          el.classList.remove('on');
+          el.style.opacity = '';
+          el.style.transition = '';
+          sleepFadeTimer = null;
+          sleepAnimating = false;
+          scheduleDisplaySleep();
+        }, 1500);
+      }, 1100);
+    }, 2000);
+  });
 }
 function scheduleDisplaySleep() {
   // No automatic sleep timer — sleep is manual only ("Sleep screen" on /edit).
