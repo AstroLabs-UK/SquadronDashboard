@@ -70,7 +70,7 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
         : (Array.isArray(defaults.customBoards) ? defaults.customBoards : []),
       paradeOverrideUntil: Number.isFinite(Number(d.paradeOverrideUntil)) ? Number(d.paradeOverrideUntil) : (defaults.paradeOverrideUntil || 0),
       displaySchedule: {
-        enabled: true,
+        enabled: false,
         windows: [{ days: [1, 2], start: '19:00', end: '21:30' }],
         ...(defaults.displaySchedule || {}),
         ...(d.displaySchedule && typeof d.displaySchedule === 'object' ? d.displaySchedule : {}),

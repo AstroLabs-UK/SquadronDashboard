@@ -1132,7 +1132,7 @@
   </div>
 </div>
 
-<details class="settings-group" open data-search="general theme location sleep schedule parade shutdown weather">
+<details class="settings-group" data-search="general theme location sleep schedule parade shutdown weather">
 <summary>General</summary>
 <h2 style="display:none">General</h2>
 <label for="unitTheme">Unit theme</label>
@@ -1199,7 +1199,7 @@
 <p class="hint">Default is <strong>sleep</strong> (black screen), not full shutdown. Wake by powering the TV on (HDMI) or opening /edit or /events with the PIN. Tick the box only if the Pi should power off instead.</p>
 
 <label class="check" style="margin-top:14px;">
-  <input type="checkbox" id="displayScheduleEnabled" checked>
+  <input type="checkbox" id="displayScheduleEnabled">
   Use weekly on-hours schedule
 </label>
 <p class="hint">When enabled, the room screen is awake only during the windows below (any days/times) and sleeps the rest of the time. Default: Monday &amp; Tuesday 19:00–21:30. Add as many windows as you need.</p>
@@ -1215,7 +1215,7 @@
 <textarea id="weatherEmbedCode" rows="2" placeholder="Optional — blank uses built-in weather"></textarea>
 </details>
 
-<details class="settings-group" open data-search="calendar events ics timetree">
+<details class="settings-group" data-search="calendar events ics timetree">
 <summary>Calendar</summary>
 <p class="hint" style="margin-top:0">Link as many calendars as you like. They all run at the same time and their events are merged into one list on the board.</p>
 <!-- calendar body continues -->
@@ -1254,7 +1254,7 @@
 <div id="calendarTestResult" class="hint"></div>
 </details>
 
-<details class="settings-group" open>
+<details class="settings-group">
 <summary>Widgets &amp; embeds</summary>
 <div class="checks">
   <label class="check"><input type="checkbox" id="w-leaderboard"> Leaderboard</label>
@@ -1312,7 +1312,7 @@
 
 </details>
 
-<details class="settings-group" open data-search="banner custom board html notice">
+<details class="settings-group" data-search="banner custom board html notice">
 <summary>Banner &amp; custom boards</summary>
 <label class="check"><input type="checkbox" id="importantInfoEnabled"> Show banner on display</label>
 <label for="importantInfoTitle">Title</label>

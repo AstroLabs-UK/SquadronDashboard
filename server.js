@@ -71,9 +71,9 @@ const DEFAULT_DATA = {
   errorReportUrl: "",
   autoShutdownMinutes: 150,
   autoShutdownMode: "sleep",
-  // Weekly on-hours for the room screen (sleep outside these windows). Default: Mon & Tue 19:00–21:30.
+  // Weekly on-hours for the room screen (optional; off by default — no automatic sleep).
   displaySchedule: {
-    enabled: true,
+    enabled: false,
     windows: [
       { days: [1, 2], start: "19:00", end: "21:30" }
     ]
@@ -327,33 +327,13 @@ const mesh = createMesh({
 });
 try { mesh.start(); } catch (e) { console.warn('[mesh] start failed', e && e.message ? e.message : e); }
 
-// Enforce weekly display schedule (sleep outside on-hours). Default Mon/Tue 19:00–21:30.
-let lastScheduleOn = null;
-function enforceDisplaySchedule() {
-  try {
-    const data = store.load();
-    if ((data.autoShutdownMode || 'sleep') !== 'sleep') return;
-    const on = shouldDisplayBeOn(data);
-    if (lastScheduleOn === on) return;
-    lastScheduleOn = on;
-    if (on) {
-      if (control && typeof control.wakeDisplay === 'function') control.wakeDisplay();
-    } else {
-      if (control && typeof control.sleepDisplay === 'function') control.sleepDisplay();
-    }
-  } catch (e) {
-    console.warn('[schedule] enforce failed', e && e.message ? e.message : e);
-  }
-}
-setTimeout(enforceDisplaySchedule, 5000);
-setInterval(enforceDisplaySchedule, 30 * 1000);
+// Weekly schedule is available in settings but does NOT auto-sleep the room screen.
+// Sleep only happens when an editor presses "Sleep screen" (or restart blanks briefly).
 
 app.get('/api/boot', (req, res) => {
   res.set('Cache-Control', 'no-store');
   // reload / notice come from the buttons on /edit (see routes/control.js)
-  let scheduleOn = true;
-  try { scheduleOn = shouldDisplayBeOn(store.load()); } catch (e) { /* ignore */ }
-  res.json({ id: BOOT_ID, ...control.publicState(), scheduleOn });
+  res.json({ id: BOOT_ID, ...control.publicState(), scheduleOn: true });
 });
 
 // ---------- API: settings / events ----------
