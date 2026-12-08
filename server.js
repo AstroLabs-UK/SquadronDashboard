@@ -53,7 +53,8 @@ const DEFAULT_DATA = {
   leaderboardCsvUrl: "",
   // /points: Apps Script web app that writes awards to the sheet (see docs/points-apps-script.gs)
   pointsWebhookUrl: "",
-  pointsWebhookSecret: "",
+  // Optional shared secret. Must match SECRET in the sheet script; leave both empty to turn the check off.
+  pointsWebhookSecret: "TCVJuql6SdqLxbzT10i9rK7Z3GWgeijSrppBHhfEEOE",
   showFlightLeaderboard: false,
   eventsSeeMoreUrl: "https://cadets.bader.mod.uk/events",
   // Calendar: ICS URL (Google/Outlook/iCloud) OR built-in TimeTree login

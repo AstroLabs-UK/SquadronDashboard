@@ -15,7 +15,14 @@
   "displaySchedule": {
     "enabled": true,
     "windows": [
-      { "days": [1, 2], "start": "19:00", "end": "21:30" }
+      {
+        "days": [
+          1,
+          2
+        ],
+        "start": "19:00",
+        "end": "21:30"
+      }
     ]
   },
   "mesh": {
@@ -74,5 +81,7 @@
   },
   "branding": {
     "loadingLogo": ""
-  }
+  },
+  "pointsWebhookUrl": "",
+  "pointsWebhookSecret": "TCVJuql6SdqLxbzT10i9rK7Z3GWgeijSrppBHhfEEOE"
 }

@@ -10,7 +10,8 @@
 //
 // SETUP (once)
 //  1. Paste this file into the sheet's Apps Script editor (Extensions > Apps Script). Keep your onEdit().
-//  2. Set SECRET below. Put the same value in data.json as "pointsWebhookSecret".
+//  2. SECRET is optional. The default matches the one in the dashboard's data.json. Replace it with your own
+//     string in both places, or clear it in both places to turn the check off.
 //  3. Run setupCustomAmount() once from the editor (authorise it when asked). It adds the H column
 //     header and updates F5:F1000 so custom amounts count.
 //  4. Deploy > New deployment > Type: Web app. Execute as: Me. Who has access: Anyone.
@@ -21,7 +22,8 @@
 //  never changed, so totals add up. Only input cells are written (A, B, C, D, G, and H for custom);
 //  the formulas in E and F are left alone.
 
-const SECRET = 'replace-with-a-long-random-string';
+// Optional shared secret. Must match "pointsWebhookSecret" in data.json. Leave both empty to turn the check off.
+const SECRET = 'TCVJuql6SdqLxbzT10i9rK7Z3GWgeijSrppBHhfEEOE';
 const SHEET_NAME = 'Master Log';
 const FIRST_ROW = 5;
 const LAST_ROW = 1000;
@@ -33,7 +35,7 @@ const CUSTOM_IDS = ['p', 'o'];      // Custom Addition, Custom Deduction
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents || '{}');
-    if (body.secret !== SECRET) return json({ ok: false, error: 'bad secret' });
+    if (SECRET && body.secret !== SECRET) return json({ ok: false, error: 'bad secret' });
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName(SHEET_NAME);
