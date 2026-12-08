@@ -18,106 +18,166 @@
     --muted: #667788;
     --border: #D5DDE5;
   }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --off-white: #0E1A2B; --white: #16243A; --deep-navy: #E8EEF5;
-      --border: #2A3B55; --muted: #9AABBF; --light-blue: #1C3152;
-    }
+  body[data-theme="acf"] {
+    --raf-navy: #003D2C; --deep-navy: #00261C; --raf-blue: #1B6B4A;
+    --light-blue: #E4F0E8; --off-white: #F3F7F4; --raf-red: #C4A35A; --border: #C5D4C9;
+  }
+  body[data-theme="scc"] {
+    --raf-navy: #0A1628; --deep-navy: #061018; --raf-blue: #00A3E0;
+    --light-blue: #E6F6FC; --off-white: #F2F5F8; --raf-red: #F5C400; --border: #C5D0DA;
+  }
+  body[data-theme="ccf"] {
+    --raf-navy: #1A3A6E; --deep-navy: #0F2448; --raf-blue: #2E5A8F;
+    --light-blue: #E8EEF6; --off-white: #F4F6FA; --raf-red: #C9A227; --border: #C8D0DC;
+  }
+  body[data-theme="vcc"] {
+    --raf-navy: #0D2137; --deep-navy: #081624; --raf-blue: #1A3D5C;
+    --light-blue: #E8EEF3; --off-white: #F2F5F8; --raf-red: #2E5A3C; --border: #C5CED6;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; padding: 0 0 48px;
-    font-family: "Inter", Arial, Helvetica, sans-serif;
+    font-family: "Inter", system-ui, -apple-system, Arial, Helvetica, sans-serif;
+    margin: 0; padding: 0 0 96px 0;
     background: var(--off-white); color: var(--deep-navy); min-height: 100vh;
   }
   header {
-    background: var(--raf-navy); color: #fff; padding: 18px 16px;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--raf-navy); color: var(--white);
+    padding: 16px 20px; border-bottom: 3px solid var(--raf-blue);
   }
-  header h1 { font-size: 20px; margin: 0; }
-  header a { color: #fff; font-size: 14px; opacity: .85; }
-  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  header .eyebrow {
+    text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; font-weight: 700; color: var(--light-blue);
+  }
+  header h1 { margin: 4px 0 0; font-size: 20px; font-weight: 700; }
+  header .links { margin: 8px 0 0; font-size: 13px; }
+  header a { color: var(--light-blue); }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 16px 16px 0; }
+  h2 {
+    font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--raf-navy); margin: 24px 0 8px;
+  }
+  h2:first-child { margin-top: 8px; }
+  .hint { font-size: 13px; color: var(--muted); margin: 0 0 12px; line-height: 1.4; }
   .card {
-    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
-    padding: 16px; margin-bottom: 14px;
+    background: var(--white); border: 1px solid var(--border); border-radius: 4px;
+    padding: 14px; margin-bottom: 12px;
   }
-  h2 { font-size: 15px; margin: 0 0 10px; color: var(--raf-navy); }
-  label.field { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  label, .label {
+    display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+    color: var(--muted); margin: 10px 0 4px;
+  }
+  .card label:first-child { margin-top: 0; }
   input[type="text"], input[type="number"] {
-    width: 100%; font: inherit; font-size: 16px; padding: 12px;
-    border: 1px solid var(--border); border-radius: 8px; background: var(--white); color: var(--deep-navy);
+    width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 3px;
+    font: inherit; font-size: 16px; color: var(--deep-navy); background: var(--white);
   }
+  input:focus { outline: 2px solid var(--raf-blue); outline-offset: 1px; }
+  input:disabled { background: var(--off-white); }
+
   .combo { position: relative; }
   .listbox {
     position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 10;
-    list-style: none; margin: 0; padding: 4px 0; max-height: 280px; overflow-y: auto;
-    background: var(--white); border: 1px solid var(--border); border-radius: 8px;
-    box-shadow: 0 8px 24px rgba(0,0,0,.15);
+    list-style: none; margin: 0; padding: 0; max-height: 280px; overflow-y: auto;
+    background: var(--white); border: 1px solid var(--raf-navy); border-radius: 3px;
+    box-shadow: 0 8px 24px rgba(7,21,37,.18);
   }
   .listbox[hidden] { display: none; }
-  .listbox li { padding: 10px 12px; cursor: pointer; font-size: 15px; }
-  .listbox li[aria-selected="true"], .listbox li:hover { background: var(--light-blue); }
+  .listbox li { padding: 11px 12px; cursor: pointer; font-size: 15px; border-bottom: 1px solid var(--border); }
+  .listbox li:last-child { border-bottom: 0; }
+  .listbox li[aria-selected="true"], .listbox li:hover { background: var(--raf-navy); color: var(--white); }
   .listbox li.empty { color: var(--muted); cursor: default; }
+  .listbox li.empty:hover { background: transparent; color: var(--muted); }
   .selected { margin-top: 10px; font-size: 14px; color: var(--muted); }
-  .selected strong { color: var(--deep-navy); }
-  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
-  .presets button, .custom button {
-    font: inherit; font-weight: 600; font-size: 15px; padding: 12px 8px; cursor: pointer;
-    border: 2px solid var(--raf-blue); border-radius: 8px; background: var(--white); color: var(--raf-blue);
+  .selected strong { color: var(--raf-navy); }
+  .loading { color: var(--muted); font-size: 13px; margin-top: 8px; }
+
+  .cats { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  @media (min-width: 560px) { .cats { grid-template-columns: 1fr 1fr; } }
+  .cat {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--white); color: var(--raf-navy); border: 1.5px solid var(--raf-navy);
+    border-radius: 3px; padding: 10px 12px; min-height: 44px; font: inherit; font-size: 14px;
+    font-weight: 700; cursor: pointer; text-align: left;
   }
-  .presets button[aria-pressed="true"] { background: var(--raf-blue); color: #fff; }
-  .presets button.neg { border-color: var(--raf-red); color: var(--raf-red); }
-  .presets button.neg[aria-pressed="true"] { background: var(--raf-red); color: #fff; }
-  .custom { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
-  .custom button { background: var(--raf-blue); color: #fff; }
-  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
-  .reason { margin-top: 12px; }
-  .submit {
-    width: 100%; font: inherit; font-size: 17px; font-weight: 700; padding: 14px;
-    border: 0; border-radius: 10px; background: var(--green); color: #fff; cursor: pointer;
+  .cat .pts { font-size: 15px; white-space: nowrap; }
+  .cat .pts.neg { color: var(--raf-red); }
+  .cat:hover { background: var(--light-blue); }
+  .cat[aria-pressed="true"] { background: var(--raf-navy); color: var(--white); }
+  .cat[aria-pressed="true"] .pts { color: var(--white); }
+  .cat.neg { border-color: var(--raf-red); }
+  .cat.neg:hover { background: #FCEBEE; }
+  .cat.neg[aria-pressed="true"] { background: var(--raf-red); border-color: var(--raf-red); color: var(--white); }
+  .cat.neg[aria-pressed="true"] .pts { color: var(--white); }
+  .cat.neg .pts { color: var(--raf-red); }
+
+  .custom { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
+  .btn {
+    appearance: none; border: 1px solid var(--raf-navy); background: var(--white); color: var(--raf-navy);
+    border-radius: 3px; padding: 10px 16px; min-height: 44px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
   }
-  .submit:disabled { background: var(--muted); cursor: not-allowed; }
-  .status { min-height: 22px; margin-top: 12px; font-size: 15px; text-align: center; }
-  .status.ok { color: var(--green); font-weight: 600; }
-  .status.err { color: var(--raf-red); font-weight: 600; }
-  .loading { color: var(--muted); font-size: 14px; }
+  .btn:hover { background: var(--raf-navy); color: var(--white); }
+  .hint-small { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .save-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    background: var(--white); border-top: 1px solid var(--border);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 16px rgba(7,21,37,.08);
+  }
+  .save-bar-inner { max-width: 720px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
+  .primary {
+    appearance: none; border: 1px solid var(--raf-navy); background: var(--raf-navy); color: var(--white);
+    border-radius: 3px; padding: 10px 20px; min-height: 44px; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .primary:hover { background: var(--raf-blue); border-color: var(--raf-blue); }
+  .primary:disabled { background: var(--muted); border-color: var(--muted); cursor: not-allowed; }
+  #status { flex: 1; min-height: 1.2em; font-size: 14px; font-weight: 600; }
+  #status.ok { color: var(--green); }
+  #status.err { color: var(--raf-red); }
 </style>
 </head>
 <body>
 <header>
-  <h1>Award Points</h1>
-  <a href="/edit">&larr; Editor</a>
+  <div class="eyebrow">Squadron Dashboard</div>
+  <h1 id="pageTitle">Award Points</h1>
+  <p class="links"><a href="/edit">Full editor</a> · <a href="/">Room screen</a></p>
 </header>
-<main>
-  <section class="card">
-    <h2>1. Choose a cadet</h2>
+
+<div class="wrap">
+  <h2>1. Cadet</h2>
+  <div class="card">
     <div class="combo">
-      <label class="field" for="cadet-search">Search or pick a cadet</label>
+      <label for="cadet-search">Search or pick a cadet</label>
       <input type="text" id="cadet-search" role="combobox" aria-expanded="false" aria-controls="cadet-list"
              aria-autocomplete="list" autocomplete="off" placeholder="Type a name…" disabled>
       <ul id="cadet-list" class="listbox" role="listbox" hidden></ul>
     </div>
     <div class="selected" id="selected">No cadet selected</div>
     <div class="loading" id="cadet-loading">Loading cadets…</div>
-  </section>
+  </div>
 
-  <section class="card">
-    <h2>2. Points</h2>
-    <div class="presets" id="presets"></div>
+  <h2>2. Category</h2>
+  <div class="card">
+    <div class="cats" id="presets"></div>
     <div class="custom">
-      <input type="number" id="custom-points" inputmode="numeric" step="1" placeholder="Custom (e.g. 7 or -2)" aria-label="Custom points">
-      <button type="button" id="custom-apply">Use</button>
+      <input type="number" id="custom-points" inputmode="numeric" step="1" placeholder="Custom amount, e.g. 7 or -2" aria-label="Custom points">
+      <button type="button" class="btn" id="custom-apply">Use</button>
     </div>
-    <div class="hint">Custom: whole numbers only. A minus sign makes it a deduction.</div>
-    <div class="reason">
-      <label class="field" for="reason">Reason (optional)</label>
-      <input type="text" id="reason" maxlength="200" placeholder="e.g. Parade attendance">
-    </div>
-  </section>
+    <div class="hint-small">Custom: whole numbers only. A minus sign makes it a deduction.</div>
+  </div>
 
-  <button type="button" class="submit" id="submit" disabled>Award points</button>
-  <div class="status" id="status" role="status" aria-live="polite"></div>
-</main>
+  <h2>3. Note</h2>
+  <div class="card">
+    <label for="reason">Reason (optional)</label>
+    <input type="text" id="reason" maxlength="200" placeholder="e.g. Parade attendance">
+  </div>
+</div>
+
+<div class="save-bar">
+  <div class="save-bar-inner">
+    <button class="primary" type="button" id="submit" disabled>Award points</button>
+    <div id="status" role="status" aria-live="polite"></div>
+  </div>
+</div>
 
 <script>
 (function () {
@@ -136,7 +196,7 @@
 
   function setStatus(text, kind) {
     statusEl.textContent = text || '';
-    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+    statusEl.className = kind || '';
   }
 
   function refreshSubmit() {
@@ -235,14 +295,26 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.dataset.id = p.id;
-      b.title = p.group;
-      b.textContent = p.label + ' (' + describe(p.points) + ')';
+      b.className = 'cat' + (p.points < 0 ? ' neg' : '');
       b.setAttribute('aria-pressed', 'false');
-      if (p.points < 0) b.className = 'neg';
+      b.innerHTML = '<span></span><span class="pts"></span>';
+      b.firstChild.textContent = p.label;
+      b.lastChild.textContent = describe(p.points);
+      if (p.points < 0) b.lastChild.className = 'pts neg';
+      b.title = p.group;
       b.addEventListener('click', function () { choosePreset(p); });
       presetsEl.appendChild(b);
     });
   }
+
+  fetch('/api/data', { credentials: 'same-origin', cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : {}; })
+    .then(function (d) {
+      var t = d.theme || 'rafac';
+      document.body.setAttribute('data-theme', t === 'army' ? 'acf' : t === 'sea' ? 'scc' : t);
+      if (d.squadronName) $('pageTitle').textContent = d.squadronName + ' — Award Points';
+    })
+    .catch(function () {});
 
   fetch('/api/points/presets', { credentials: 'same-origin' })
     .then(function (r) { return r.ok ? r.json() : { presets: [] }; })
