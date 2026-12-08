@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Award Points – Squadron Dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --raf-navy: #00205B;
+    --deep-navy: #071525;
+    --raf-blue: #0066A1;
+    --light-blue: #D9EAF3;
+    --white: #FFFFFF;
+    --off-white: #F4F6F8;
+    --raf-red: #C8102E;
+    --green: #1E7A3C;
+    --muted: #667788;
+    --border: #D5DDE5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --off-white: #0E1A2B; --white: #16243A; --deep-navy: #E8EEF5;
+      --border: #2A3B55; --muted: #9AABBF; --light-blue: #1C3152;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0 0 48px;
+    font-family: "Inter", Arial, Helvetica, sans-serif;
+    background: var(--off-white); color: var(--deep-navy); min-height: 100vh;
+  }
+  header {
+    background: var(--raf-navy); color: #fff; padding: 18px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  header h1 { font-size: 20px; margin: 0; }
+  header a { color: #fff; font-size: 14px; opacity: .85; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .card {
+    background: var(--white); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; margin-bottom: 14px;
+  }
+  h2 { font-size: 15px; margin: 0 0 10px; color: var(--raf-navy); }
+  label.field { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type="text"], input[type="number"] {
+    width: 100%; font: inherit; font-size: 16px; padding: 12px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--white); color: var(--deep-navy);
+  }
+  .combo { position: relative; }
+  .listbox {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 10;
+    list-style: none; margin: 0; padding: 4px 0; max-height: 280px; overflow-y: auto;
+    background: var(--white); border: 1px solid var(--border); border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.15);
+  }
+  .listbox[hidden] { display: none; }
+  .listbox li { padding: 10px 12px; cursor: pointer; font-size: 15px; }
+  .listbox li[aria-selected="true"], .listbox li:hover { background: var(--light-blue); }
+  .listbox li.empty { color: var(--muted); cursor: default; }
+  .selected { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .selected strong { color: var(--deep-navy); }
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+  .presets button, .custom button {
+    font: inherit; font-weight: 600; font-size: 15px; padding: 12px 8px; cursor: pointer;
+    border: 2px solid var(--raf-blue); border-radius: 8px; background: var(--white); color: var(--raf-blue);
+  }
+  .presets button[aria-pressed="true"] { background: var(--raf-blue); color: #fff; }
+  .presets button.neg { border-color: var(--raf-red); color: var(--raf-red); }
+  .presets button.neg[aria-pressed="true"] { background: var(--raf-red); color: #fff; }
+  .custom { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+  .custom button { background: var(--raf-blue); color: #fff; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .reason { margin-top: 12px; }
+  .submit {
+    width: 100%; font: inherit; font-size: 17px; font-weight: 700; padding: 14px;
+    border: 0; border-radius: 10px; background: var(--green); color: #fff; cursor: pointer;
+  }
+  .submit:disabled { background: var(--muted); cursor: not-allowed; }
+  .status { min-height: 22px; margin-top: 12px; font-size: 15px; text-align: center; }
+  .status.ok { color: var(--green); font-weight: 600; }
+  .status.err { color: var(--raf-red); font-weight: 600; }
+  .loading { color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Award Points</h1>
+  <a href="/edit">&larr; Editor</a>
+</header>
+<main>
+  <section class="card">
+    <h2>1. Choose a cadet</h2>
+    <div class="combo">
+      <label class="field" for="cadet-search">Search or pick a cadet</label>
+      <input type="text" id="cadet-search" role="combobox" aria-expanded="false" aria-controls="cadet-list"
+             aria-autocomplete="list" autocomplete="off" placeholder="Type a name…" disabled>
+      <ul id="cadet-list" class="listbox" role="listbox" hidden></ul>
+    </div>
+    <div class="selected" id="selected">No cadet selected</div>
+    <div class="loading" id="cadet-loading">Loading cadets…</div>
+  </section>
+
+  <section class="card">
+    <h2>2. Points</h2>
+    <div class="presets" id="presets"></div>
+    <div class="custom">
+      <input type="number" id="custom-points" inputmode="numeric" step="1" placeholder="Custom (e.g. 7 or -2)" aria-label="Custom points">
+      <button type="button" id="custom-apply">Use</button>
+    </div>
+    <div class="hint">Custom: whole numbers only. A minus sign makes it a deduction.</div>
+    <div class="reason">
+      <label class="field" for="reason">Reason (optional)</label>
+      <input type="text" id="reason" maxlength="200" placeholder="e.g. Parade attendance">
+    </div>
+  </section>
+
+  <button type="button" class="submit" id="submit" disabled>Award points</button>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+</main>
+
+<script>
+(function () {
+  var presets = [];       // loaded from /api/points/presets (the category reference)
+  var categoryId = null;  // 'b'..'n' for a preset, 'p' or 'o' for custom
+
+  var $ = function (id) { return document.getElementById(id); };
+  var search = $('cadet-search'), list = $('cadet-list'), selectedEl = $('selected');
+  var presetsEl = $('presets'), customEl = $('custom-points'), reasonEl = $('reason');
+  var submitBtn = $('submit'), statusEl = $('status');
+
+  var cadets = [];
+  var chosen = null;      // cadet name
+  var points = null;      // integer
+  var activeIdx = -1;     // keyboard highlight in the list
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text || '';
+    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  }
+
+  function refreshSubmit() {
+    submitBtn.disabled = !(chosen && categoryId && points !== null && points !== 0);
+  }
+
+  function describe(n) { return (n > 0 ? '+' : '') + n; }
+
+  // ----- cadet combobox -----
+  function renderList() {
+    var q = search.value.trim().toLowerCase();
+    var matches = cadets.filter(function (n) { return !q || n.toLowerCase().indexOf(q) !== -1; });
+    list.innerHTML = '';
+    activeIdx = -1;
+    if (!matches.length) {
+      var li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = cadets.length ? 'No cadets match' : 'No cadets found';
+      list.appendChild(li);
+    } else {
+      matches.slice(0, 200).forEach(function (n, i) {
+        var li = document.createElement('li');
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', 'false');
+        li.dataset.name = n;
+        li.id = 'cadet-opt-' + i;
+        li.textContent = n;
+        li.addEventListener('mousedown', function (e) { e.preventDefault(); pick(n); });
+        list.appendChild(li);
+      });
+    }
+    openList();
+  }
+
+  function openList() { list.hidden = false; search.setAttribute('aria-expanded', 'true'); }
+  function closeList() { list.hidden = true; search.setAttribute('aria-expanded', 'false'); }
+
+  function moveActive(delta) {
+    var opts = list.querySelectorAll('li[role="option"]');
+    if (!opts.length) return;
+    activeIdx = (activeIdx + delta + opts.length) % opts.length;
+    opts.forEach(function (o, i) { o.setAttribute('aria-selected', i === activeIdx ? 'true' : 'false'); });
+    opts[activeIdx].scrollIntoView({ block: 'nearest' });
+    search.setAttribute('aria-activedescendant', opts[activeIdx].id);
+  }
+
+  function pick(name) {
+    chosen = name;
+    search.value = name;
+    closeList();
+    selectedEl.innerHTML = 'Awarding to: <strong></strong>';
+    selectedEl.querySelector('strong').textContent = name;
+    setStatus('');
+    refreshSubmit();
+  }
+
+  search.addEventListener('focus', function () { renderList(); });
+  search.addEventListener('input', function () { chosen = null; selectedEl.textContent = 'No cadet selected'; renderList(); refreshSubmit(); });
+  search.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) renderList(); moveActive(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveActive(-1); }
+    else if (e.key === 'Enter') {
+      var opts = list.querySelectorAll('li[role="option"]');
+      var target = activeIdx >= 0 ? opts[activeIdx] : (opts.length === 1 ? opts[0] : null);
+      if (target) { e.preventDefault(); pick(target.dataset.name); }
+    }
+    else if (e.key === 'Escape') { closeList(); }
+  });
+  search.addEventListener('blur', function () {
+    closeList();
+    if (!chosen && search.value) { search.value = ''; renderList(); closeList(); }
+  });
+
+  // ----- points -----
+  function markPressed(id) {
+    Array.prototype.forEach.call(presetsEl.querySelectorAll('button'), function (b) {
+      b.setAttribute('aria-pressed', b.dataset.id === id ? 'true' : 'false');
+    });
+  }
+
+  function clearPoints() {
+    points = null; categoryId = null; customEl.value = '';
+    markPressed(null);
+    refreshSubmit();
+  }
+
+  function choosePreset(p) {
+    points = p.points; categoryId = p.id; customEl.value = '';
+    markPressed(p.id);
+    refreshSubmit();
+  }
+
+  function renderPresets() {
+    presetsEl.innerHTML = '';
+    presets.forEach(function (p) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.id = p.id;
+      b.title = p.group;
+      b.textContent = p.label + ' (' + describe(p.points) + ')';
+      b.setAttribute('aria-pressed', 'false');
+      if (p.points < 0) b.className = 'neg';
+      b.addEventListener('click', function () { choosePreset(p); });
+      presetsEl.appendChild(b);
+    });
+  }
+
+  fetch('/api/points/presets', { credentials: 'same-origin' })
+    .then(function (r) { return r.ok ? r.json() : { presets: [] }; })
+    .then(function (b) { presets = b.presets || []; renderPresets(); })
+    .catch(function () { setStatus('Could not load the point categories.', 'err'); });
+
+  function applyCustom() {
+    var raw = customEl.value.trim();
+    var n = Number(raw);
+    if (raw === '' || !Number.isInteger(n) || n === 0 || Math.abs(n) > 1000) {
+      setStatus('Custom points must be a whole number between -1000 and 1000 (not zero)', 'err');
+      return;
+    }
+    setStatus('');
+    markPressed(null);
+    points = n;
+    categoryId = n > 0 ? 'p' : 'o';
+    refreshSubmit();
+  }
+  $('custom-apply').addEventListener('click', applyCustom);
+  customEl.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); applyCustom(); } });
+
+  // ----- submit -----
+  submitBtn.addEventListener('click', function () {
+    if (!chosen || !categoryId) return;
+    submitBtn.disabled = true;
+    setStatus('Saving…');
+    fetch('/api/points/award', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ name: chosen, categoryId: categoryId, points: points, reason: reasonEl.value })
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'Unexpected reply from the server' }; })
+        .then(function (body) { return { status: r.status, body: body }; });
+    }).then(function (res) {
+      if (res.body && res.body.ok) {
+        setStatus('Saved: ' + describe(points) + ' to ' + chosen, 'ok');
+        clearPoints();
+        Array.prototype.forEach.call(presetsEl.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', 'false'); });
+        reasonEl.value = '';
+        chosen = null; search.value = ''; selectedEl.textContent = 'No cadet selected';
+      } else {
+        setStatus((res.body && res.body.error) || ('Could not save (HTTP ' + res.status + ')'), 'err');
+      }
+    }).catch(function () {
+      setStatus('Could not reach the dashboard. Check the connection and try again.', 'err');
+    }).then(function () { refreshSubmit(); });
+  });
+
+  // ----- load cadets -----
+  fetch('/api/points/cadets', { credentials: 'same-origin' })
+    .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { return { status: r.status, body: b }; }); })
+    .then(function (res) {
+      $('cadet-loading').hidden = true;
+      if (res.status === 401 || res.status === 403) {
+        setStatus('Please sign in on the editor first.', 'err');
+        return;
+      }
+      if (res.body && res.body.error) {
+        setStatus(res.body.error + (res.body.detail ? ': ' + res.body.detail : ''), 'err');
+        return;
+      }
+      cadets = (res.body && res.body.names) || [];
+      if (res.body && res.body.note) setStatus(res.body.note, 'err');
+      search.disabled = false;
+      search.placeholder = cadets.length ? 'Type a name…' : 'No cadets available';
+    })
+    .catch(function () {
+      $('cadet-loading').hidden = true;
+      setStatus('Could not load the cadet list.', 'err');
+    });
+})();
+</script>
+</body>
+</html>
