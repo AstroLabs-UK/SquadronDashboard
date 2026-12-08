@@ -51,6 +51,10 @@ const DEFAULT_DATA = {
   squadronName: "Your Squadron Name",
   location: { name: "Your Town", lat: 51.5074, lon: -0.1278 },
   leaderboardCsvUrl: "",
+  // /points: Apps Script web app that writes awards to the sheet (see docs/points-apps-script.gs)
+  pointsWebhookUrl: "",
+  // Optional shared secret. Must match SECRET in the sheet script; leave both empty to turn the check off.
+  pointsWebhookSecret: "TCVJuql6SdqLxbzT10i9rK7Z3GWgeijSrppBHhfEEOE",
   showFlightLeaderboard: false,
   eventsSeeMoreUrl: "https://cadets.bader.mod.uk/events",
   // Calendar: ICS URL (Google/Outlook/iCloud) OR built-in TimeTree login
@@ -252,6 +256,7 @@ app.get('/pin', sendPage('pin.html'));
 app.get('/onboarding', sendPage('onboarding.html'));
 app.get('/edit', requireEditor, sendPage('edit.html'));
 app.get('/events', requireEditor, sendPage('events.html'));
+app.get('/points', requireEditor, sendPage('points.html'));
 app.get('/status', sendPage('status.html'));
 
 // ---------- API: editor PIN (stylised screen posts here; no PIN is stored in the browser) ----------
@@ -535,6 +540,7 @@ app.get('/api/memory', apiLimiter, (req, res) => {
 app.use(require('./routes/weather')({ store, cacheDir: CACHE_DIR }));
 app.use(require('./routes/news')({ cacheDir: CACHE_DIR }));
 app.use(require('./routes/leaderboard')({ store, cacheDir: CACHE_DIR }));
+app.use(require('./routes/points')({ store, cacheDir: CACHE_DIR, requireEditor, limiter: sensitiveLimiter }));
 app.use(require('./routes/status')({ store, cwd: __dirname, dataDir: DATA_DIR, requireEditor, calendar }));
 app.use(require('./routes/schedule')({ store, calendar }));
 app.use(control.router);
