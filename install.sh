@@ -253,6 +253,11 @@ else:
     print("-> Keeping existing theme in data.json:", d.get("theme"))
 if "widgets" not in d:
     d["widgets"] = {"leaderboard": True, "news": True, "events": True, "instagram": True, "uniform": True, "chainOfCommand": False}
+# Generate a random points webhook secret when missing (never ship a shared default)
+if not str(d.get("pointsWebhookSecret") or "").strip():
+    import secrets
+    d["pointsWebhookSecret"] = secrets.token_urlsafe(32)
+    print("-> Generated pointsWebhookSecret for this install")
 json.dump(d, open(p, "w"), indent=2)
 PY
 fi

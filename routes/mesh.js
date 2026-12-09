@@ -12,6 +12,14 @@ module.exports = function meshRoutes({ mesh, store, requireEditor, limiter }) {
       if (!m.enabled || m.role !== 'host') {
         return res.status(503).json({ ok: false, error: 'This device is not acting as a mesh host' });
       }
+      // When a group secret is configured, require it on the pull
+      const expected = String(m.groupSecret || '');
+      if (expected) {
+        const provided = String((req.query && req.query.secret) || (req.headers['x-mesh-secret']) || '');
+        if (provided !== expected) {
+          return res.status(401).json({ ok: false, error: 'mesh group secret required' });
+        }
+      }
       res.json({ ok: true, data: mesh.shareableData(data), nodeId: mesh.nodeId, at: Date.now() });
     } catch (e) {
       res.status(500).json({ ok: false, error: String(e && e.message ? e.message : e) });

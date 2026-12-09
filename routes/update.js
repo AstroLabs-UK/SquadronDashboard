@@ -8,6 +8,8 @@ const autoUpdate = require('../autoUpdate');
 
 module.exports = function updateRoutes({ cwd, dataDir, requireEditor, limiter }) {
   const router = express.Router();
+  let versionCache = { at: 0, body: null };
+  const VERSION_TTL_MS = 30 * 1000;
 
   // Local checkout vs the update target (newest release tag by default - see lib/release.js).
   // The JSON keeps the same shape as before (local / remote / upToDate / behind / ahead) so the
@@ -15,6 +17,9 @@ module.exports = function updateRoutes({ cwd, dataDir, requireEditor, limiter })
   router.get('/api/version', limiter, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     try {
+      if (versionCache.body && Date.now() - versionCache.at < VERSION_TTL_MS) {
+        return res.json(versionCache.body);
+      }
       const head = await git(['rev-parse', 'HEAD'], { cwd });
       if (!isSha(firstWord(head.out))) {
         return res.json({ ok: false, error: 'Not a git checkout or git is not available on this machine', local: null, remote: null });
@@ -32,7 +37,7 @@ module.exports = function updateRoutes({ cwd, dataDir, requireEditor, limiter })
       }
       const behind = parseInt((await git(['rev-list', '--count', 'HEAD..' + target.sha], { cwd })).out, 10) || 0;
       const ahead = parseInt((await git(['rev-list', '--count', target.sha + '..HEAD'], { cwd })).out, 10) || 0;
-      res.json({
+      const body = {
         ok: true,
         local,
         remote: { full: target.sha, short: target.short, message: target.message, ref: target.label },
@@ -40,7 +45,9 @@ module.exports = function updateRoutes({ cwd, dataDir, requireEditor, limiter })
         upToDate: localFull === target.sha,
         behind,
         ahead
-      });
+      };
+      versionCache = { at: Date.now(), body };
+      res.json(body);
     } catch (e) {
       res.status(500).json({ ok: false, error: String(e && e.message ? e.message : e), local: null, remote: null });
     }

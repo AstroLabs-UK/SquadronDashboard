@@ -1,0 +1,28 @@
+# Local settings and secrets — never commit
+data/
+data.json
+data.backup.json
+edit-pin
+*.pin
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-error.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Logs and temp
+*.log
+tmp/
+temp/
+.cache/
+
+# Canary / update scratch
+.sqndash-canary/

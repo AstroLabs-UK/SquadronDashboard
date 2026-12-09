@@ -37,6 +37,8 @@ function fmtSource(stats) {
 
 module.exports = function statusRoutes({ store, cwd, dataDir, requireEditor, calendar }) {
   const router = express.Router();
+  let statusCache = { at: 0, body: null };
+  const STATUS_TTL_MS = 30 * 1000;
 
   // Cheap liveness check: no git, no upstream calls. Used by Docker HEALTHCHECK, the update
   // safety check and the update scripts.
@@ -46,6 +48,10 @@ module.exports = function statusRoutes({ store, cwd, dataDir, requireEditor, cal
   });
 
   router.get('/api/status', async (req, res) => {
+    if (statusCache.body && Date.now() - statusCache.at < STATUS_TTL_MS) {
+      res.set('Cache-Control', 'no-store');
+      return res.json(statusCache.body);
+    }
     const data = store.load();
     const caches = getRegisteredStats();
     const status = {
@@ -132,6 +138,8 @@ module.exports = function statusRoutes({ store, cwd, dataDir, requireEditor, cal
       time: pending.time || null
     } : { ready: false };
 
+    statusCache = { at: Date.now(), body: status };
+    res.set('Cache-Control', 'no-store');
     res.json(status);
   });
   return router;
