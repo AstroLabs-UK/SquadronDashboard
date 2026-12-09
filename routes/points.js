@@ -12,6 +12,13 @@ const { withRetries, fetchWithTimeout } = require('../lib/upstream');
 // (pointsWebhookUrl in data.json) that writes to the sheet. See docs/points-apps-script.gs.
 module.exports = function pointsRoutes({ store, cacheDir, requireEditor, limiter, fetchImpl = fetchWithTimeout, postImpl = (url, opts) => fetch(url, opts) }) {
   const router = express.Router();
+  // Short-lived request ids so a double-submit does not award twice
+  const recentAwards = new Map(); // id -> expiry ms
+  const AWARD_IDEM_TTL_MS = 2 * 60 * 1000;
+  function pruneAwardIds() {
+    const now = Date.now();
+    for (const [k, exp] of recentAwards) if (exp <= now) recentAwards.delete(k);
+  }
   const cache = createCache({
     ttlMs: 2 * 60 * 1000,
     staleMs: 6 * 60 * 60 * 1000,
@@ -62,8 +69,18 @@ module.exports = function pointsRoutes({ store, cacheDir, requireEditor, limiter
 
       // Check the cadet against a fresh list, so a typo or a removed cadet is refused.
       const { names } = await loadCadetNames(data.leaderboardCsvUrl);
-      const check = validateAward(req.body, names);
+      const cats = resolveCategories(data.pointsCategories);
+      const check = validateAward(req.body, names, cats);
       if (!check.ok) return res.status(400).json({ ok: false, error: check.error });
+
+      // Idempotency: optional client requestId (or derived fingerprint) ignores duplicates for 2 min
+      pruneAwardIds();
+      const body = req.body || {};
+      const requestId = String(body.requestId || body.idempotencyKey || '').trim().slice(0, 80)
+        || (check.value.name + '|' + check.value.categoryId + '|' + check.value.points + '|' + (check.value.reason || '')).slice(0, 120);
+      if (recentAwards.has(requestId)) {
+        return res.json({ ok: true, duplicate: true, ...check.value });
+      }
 
       // fetchWithTimeout is GET-only, so the POST uses fetch directly with the same timeout style.
       const r = await postImpl(webhook, {
@@ -82,6 +99,7 @@ module.exports = function pointsRoutes({ store, cacheDir, requireEditor, limiter
         const reason = payload.error || ('the sheet script returned HTTP ' + r.status);
         return res.status(502).json({ ok: false, error: 'Points were not saved: ' + reason });
       }
+      recentAwards.set(requestId, Date.now() + AWARD_IDEM_TTL_MS);
       console.log(`[points] ${check.value.categoryId} ${check.value.points} to ${check.value.name}`);
       res.json({ ok: true, ...check.value });
     } catch (e) {

@@ -84,6 +84,7 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
         enabled: false,
         role: 'solo',
         groupId: 'squadron',
+        groupSecret: '',
         hostUrl: '',
         priority: 10,
         knownHosts: [],
@@ -364,7 +365,11 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       if (typeof meshIn.enabled === 'boolean') next.enabled = meshIn.enabled;
       if (meshIn.role === 'host' || meshIn.role === 'follower' || meshIn.role === 'solo') next.role = meshIn.role;
       if (isStr(meshIn.groupId)) next.groupId = meshIn.groupId.trim().slice(0, 40) || 'squadron';
-      if (isStr(meshIn.hostUrl)) next.hostUrl = meshIn.hostUrl.trim().slice(0, 200);
+      if (isStr(meshIn.hostUrl)) {
+        const hu = meshIn.hostUrl.trim().slice(0, 200);
+        if (hu === "" || isHttpUrl(hu)) next.hostUrl = hu;
+      }
+      if (isStr(meshIn.groupSecret)) next.groupSecret = meshIn.groupSecret.trim().slice(0, 80);
       const pri = Number(meshIn.priority);
       if (Number.isFinite(pri) && pri >= 0 && pri <= 1000) next.priority = Math.round(pri);
       if (Array.isArray(meshIn.knownHosts)) {

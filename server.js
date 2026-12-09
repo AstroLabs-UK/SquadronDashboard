@@ -54,7 +54,8 @@ const DEFAULT_DATA = {
   // /points: Apps Script web app that writes awards to the sheet (see docs/points-apps-script.gs)
   pointsWebhookUrl: "",
   // Optional shared secret. Must match SECRET in the sheet script; leave both empty to turn the check off.
-  pointsWebhookSecret: "TCVJuql6SdqLxbzT10i9rK7Z3GWgeijSrppBHhfEEOE",
+  // Default empty — installer generates a random secret on first run if needed.
+  pointsWebhookSecret: "",
   showFlightLeaderboard: false,
   eventsSeeMoreUrl: "https://cadets.bader.mod.uk/events",
   // Calendar: ICS URL (Google/Outlook/iCloud) OR built-in TimeTree login
@@ -87,6 +88,8 @@ const DEFAULT_DATA = {
     enabled: false,
     role: "solo",
     groupId: "squadron",
+    // Shared secret for mesh discovery/pulls (empty = open LAN group; set for untrusted LANs)
+    groupSecret: "",
     hostUrl: "",
     priority: 10,
     knownHosts: []
@@ -325,6 +328,15 @@ const mesh = createMesh({
       updated.branding = current.branding;
       updated.theme = current.theme;
       updated.location = current.location;
+      // Skip disk write when nothing meaningful changed (protects SD cards; keeps backup useful)
+      try {
+        const stable = (obj) => {
+          const c = JSON.parse(JSON.stringify(obj || {}));
+          delete c.mesh;
+          return JSON.stringify(c);
+        };
+        if (stable(updated) === stable(current)) return;
+      } catch (e) { /* compare failed — save anyway */ }
       store.save(updated);
       console.log('[mesh] applied settings from host (kept local name/logo/theme)');
     } catch (e) {
@@ -333,7 +345,10 @@ const mesh = createMesh({
   },
   log: console.log
 });
-try { mesh.start(); } catch (e) { console.warn('[mesh] start failed', e && e.message ? e.message : e); }
+// Canary runs a throw-away copy — do not announce on the LAN
+if (!process.env.CANARY) {
+  try { mesh.start(); } catch (e) { console.warn('[mesh] start failed', e && e.message ? e.message : e); }
+}
 
 // Weekly schedule is available in settings but does NOT auto-sleep the room screen.
 // Sleep only happens when an editor presses "Sleep screen" (or restart blanks briefly).
@@ -341,16 +356,27 @@ try { mesh.start(); } catch (e) { console.warn('[mesh] start failed', e && e.mes
 app.get('/api/boot', (req, res) => {
   res.set('Cache-Control', 'no-store');
   // reload / notice come from the buttons on /edit (see routes/control.js)
-  res.json({ id: BOOT_ID, ...control.publicState(), scheduleOn: true });
+  // scheduleOn reflects weekly display windows + parade override (see lib/displaySchedule.js)
+  let scheduleOn = true;
+  try { scheduleOn = shouldDisplayBeOn(store.load()); } catch (e) { /* default on */ }
+  res.json({ id: BOOT_ID, ...control.publicState(), scheduleOn });
 });
 
 // ---------- API: settings / events ----------
 // The calendar's secret link is only sent to the editor - the public display never needs it.
 app.get('/api/data', apiLimiter, (req, res) => {
   const data = store.load();
+  // Public display must never receive calendar credentials or points webhook secrets
   const visible = requireEditor.isEditor(req)
     ? data
-    : { ...data, icsUrl: '', timetreePassword: '', timetreeEmail: '' };
+    : {
+        ...data,
+        icsUrl: '',
+        timetreePassword: '',
+        timetreeEmail: '',
+        pointsWebhookSecret: '',
+        pointsWebhookUrl: ''
+      };
   const branding = data.branding && typeof data.branding === 'object'
     ? { loadingLogo: data.branding.loadingLogo || '', unitCrest: data.branding.unitCrest || '' }
     : { loadingLogo: '', unitCrest: '' };
@@ -390,12 +416,24 @@ app.post('/api/data', requireEditor, sensitiveLimiter, (req, res) => {
       themeAssets.ensureThemeLogo({ dataDir: DATA_DIR, cwd: __dirname, theme: updated.theme || 'rafac', force: true })
         .catch(e => console.warn('[theme] crest update failed', e && e.message ? e.message : e));
     }
-    try { calendar.clear(); } catch (e) { /* best effort */ }
+    // Only drop cached calendars when calendar-related settings actually changed
+    try {
+      const calChanged =
+        previous.icsUrl !== updated.icsUrl
+        || previous.calendarSource !== updated.calendarSource
+        || previous.calendarTimezone !== updated.calendarTimezone
+        || previous.calendarDays !== updated.calendarDays
+        || previous.timetreeEmail !== updated.timetreeEmail
+        || previous.timetreePassword !== updated.timetreePassword
+        || previous.timetreeCalendarId !== updated.timetreeCalendarId
+        || JSON.stringify(previous.timetreeLabelIds || []) !== JSON.stringify(updated.timetreeLabelIds || [])
+        || JSON.stringify(previous.calendarAccounts || []) !== JSON.stringify(updated.calendarAccounts || []);
+      if (calChanged) calendar.clear();
+    } catch (e) { /* best effort */ }
     try { guard.snapshot(DATA_DIR, SNAP_DIR); } catch (snapErr) {
       console.warn('[storage] external snapshot failed after save', snapErr && snapErr.message ? snapErr.message : snapErr);
     }
     try { mesh.refresh(); } catch (e) { /* ignore */ }
-    try { lastScheduleOn = null; enforceDisplaySchedule(); } catch (e) { /* ignore */ }
     // Don't echo the real password back to the editor
     const safeBrand = updated.branding && typeof updated.branding === 'object'
       ? { loadingLogo: updated.branding.loadingLogo || '', unitCrest: updated.branding.unitCrest || '' }
@@ -511,7 +549,8 @@ app.post('/api/restart', requireEditor, sensitiveLimiter, (req, res) => {
 app.use(apiLimiter);
 
 // QR PNG temp cache (generated on the room browser, stored under data/cache/qr until restart or memory pressure)
-app.get('/api/qr/:key.png', apiLimiter, (req, res) => {
+// Already covered by app.use(apiLimiter) above — do not attach apiLimiter again (would double-count).
+app.get('/api/qr/:key.png', (req, res) => {
   const key = String(req.params.key || '');
   const buf = qrCache.getPng(QR_CACHE_DIR, key);
   if (!buf) return res.status(404).end();
@@ -519,7 +558,7 @@ app.get('/api/qr/:key.png', apiLimiter, (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.send(buf);
 });
-app.put('/api/qr/:key.png', apiLimiter, express.raw({ type: 'image/png', limit: '1mb' }), (req, res) => {
+app.put('/api/qr/:key.png', express.raw({ type: 'image/png', limit: '1mb' }), (req, res) => {
   const key = String(req.params.key || '');
   const body = Buffer.isBuffer(req.body) ? req.body : Buffer.from([]);
   if (!qrCache.putPng(QR_CACHE_DIR, key, body)) {
@@ -527,7 +566,7 @@ app.put('/api/qr/:key.png', apiLimiter, express.raw({ type: 'image/png', limit: 
   }
   res.json({ ok: true });
 });
-app.get('/api/memory', apiLimiter, (req, res) => {
+app.get('/api/memory', (req, res) => {
   res.set('Cache-Control', 'no-store');
   const avail = qrCache.readAvailablePercent();
   res.json({
@@ -563,8 +602,11 @@ app.use((err, req, res, next) => {
   res.status(500).json({ ok: false, error: 'internal error' });
 });
 
+// Log and exit so systemd (or the process manager) can restart cleanly.
+// Staying alive after an uncaught exception leaves the process in an unknown state.
 process.on('uncaughtException', (err) => {
   console.error('[server] uncaughtException', err && err.stack ? err.stack : err);
+  process.exit(1);
 });
 process.on('unhandledRejection', (reason) => {
   console.error('[server] unhandledRejection', reason && reason.stack ? reason.stack : reason);

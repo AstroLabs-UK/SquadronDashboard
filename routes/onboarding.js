@@ -40,14 +40,16 @@ module.exports = function onboardingRoutes({ store, requireEditor, limiter }) {
     }
   });
 
-  // Completing / skipping should be allowed without PIN on first run (no PIN may exist yet).
-  // After setup, prefer editor session but still allow so the room QR flow always works.
+  // Completing / skipping: allow without PIN only when no PIN is set yet (true first run).
+  // If a PIN exists, always require it — even while onboarding is incomplete.
   function softEditor(req, res, next) {
     if (typeof requireEditor.isEditor === 'function' && requireEditor.isEditor(req)) return next();
-    // First-run: no complete flag yet → allow
     try {
-      const data = store.load();
-      if (!isOnboardingDone(data)) return next();
+      const hasPin = typeof requireEditor.isProtected === 'function' && requireEditor.isProtected();
+      if (!hasPin) {
+        const data = store.load();
+        if (!isOnboardingDone(data)) return next();
+      }
     } catch (e) { /* fall through */ }
     return requireEditor(req, res, next);
   }
