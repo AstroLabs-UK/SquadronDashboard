@@ -9,11 +9,16 @@
 //              4 = could not switch files (git reset failed)   5 = could not read the local commit
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
+const { spawn } = require('child_process');
 const { git, firstWord } = require('../lib/git');
 const release = require('../lib/release');
 const { checkAndUpdate } = require('../autoUpdate');
 
-const cwd = path.join(__dirname, '..');
+// Normally this script acts on its own folder. bootstrapUpdate() below instead runs a copy of
+// THIS file fetched fresh from GitHub, from a temp folder - that copy is told the real app folder
+// via SQNDASH_DIR, since __dirname would otherwise point at the temp folder.
+const cwd = process.env.SQNDASH_DIR ? path.resolve(process.env.SQNDASH_DIR) : path.join(__dirname, '..');
 const dataDir = process.env.DATA_DIR || path.join(cwd, 'data');
 const ORIGIN = 'https://github.com/AstroLabs-UK/SquadronDashboard.git';
 
@@ -93,9 +98,48 @@ async function update(force) {
   return codeForResult(r);
 }
 
+// Runs this same file fetched fresh from GitHub (via a throwaway git worktree, sharing the same
+// .git so it's instant - not a clone) instead of trusting the copy on disk, the same reasoning
+// as bootstrap-update.sh on Linux: a bug in the update engine shouldn't be able to strand a
+// device running it. Returns an exit code if that ran, or null if we should just run normally
+// (not a git checkout, GitHub unreachable, already running the fetched copy, etc).
+async function bootstrapUpdate(argv) {
+  if (process.env.SQNDASH_BOOTSTRAPPED === '1') return null;
+  if (!fs.existsSync(path.join(cwd, '.git'))) return null;
+  const channel = release.readChannel(dataDir);
+  const branch = channel === 'update' ? 'Update' : 'Stable';
+  if (!(await git(['fetch', '--quiet', 'origin', branch], { cwd, timeout: 45000 })).ok) return null;
+
+  const wt = fs.mkdtempSync(path.join(os.tmpdir(), 'sqndash-boot-'));
+  try {
+    if (!(await git(['worktree', 'add', '--quiet', '--detach', wt, 'origin/' + branch], { cwd, timeout: 30000 })).ok) return null;
+    const entry = path.join(wt, 'scripts', 'update.js');
+    if (!fs.existsSync(entry)) return null;
+    return await new Promise(resolve => {
+      const child = spawn(process.execPath, [entry, ...argv], {
+        cwd: wt,
+        stdio: 'inherit',
+        env: { ...process.env, SQNDASH_DIR: cwd, SQNDASH_BOOTSTRAPPED: '1' }
+      });
+      child.on('error', () => resolve(null));
+      child.on('exit', code => resolve(code === null ? 1 : code));
+    });
+  } finally {
+    await git(['worktree', 'remove', '--force', wt], { cwd }).catch(() => {});
+    try { fs.rmSync(wt, { recursive: true, force: true }); } catch (e) { /* best effort */ }
+    await git(['worktree', 'prune', '--quiet'], { cwd }).catch(() => {});
+  }
+}
+
 if (require.main === module) {
   (async () => {
     const arg = process.argv[2] || '--check';
+    const bootstrapped = await bootstrapUpdate(process.argv.slice(2));
+    if (bootstrapped !== null) {
+      process.exitCode = bootstrapped;
+      setTimeout(() => process.exit(bootstrapped), 50);
+      return;
+    }
     let code;
     if (arg === '--check') code = await check();
     else if (arg === '--update') code = await update(false);
@@ -110,4 +154,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { codeForResult };
+module.exports = { codeForResult, bootstrapUpdate };

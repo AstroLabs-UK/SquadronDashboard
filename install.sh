@@ -314,7 +314,13 @@ sudo systemctl enable --now squadron-dashboard-shutdown.service
 echo "-> Setting up auto-update (checks every 5 minutes)..."
 cat > "$DIR/npm-update.sh" <<EOF
 #!/usr/bin/env bash
-exec bash "$DIR/update.sh"
+# Always goes via bootstrap-update.sh, which fetches update.sh fresh from GitHub before running it -
+# see that file for why. Falls back to $DIR/update.sh itself if that script is missing (old installs).
+if [ -f "$DIR/bootstrap-update.sh" ]; then
+  exec bash "$DIR/bootstrap-update.sh"
+else
+  exec bash "$DIR/update.sh"
+fi
 EOF
 chmod +x "$DIR/npm-update.sh"
 
