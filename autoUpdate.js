@@ -105,7 +105,8 @@ function isSupervised() {
 async function npmInstallIfNeeded(cwd, depsChanged) {
   if (!fs.existsSync(path.join(cwd, 'package.json'))) return { ok: true, skipped: true };
   if (!depsChanged && fs.existsSync(path.join(cwd, 'node_modules'))) return { ok: true, skipped: true };
-  return run('npm install --omit=dev', { cwd, timeout: 180000 });
+  // Always use the public registry so a lockfile written behind a private mirror still installs on Pis.
+  return run('npm install --omit=dev --registry=https://registry.npmjs.org/', { cwd, timeout: 180000 });
 }
 
 /**

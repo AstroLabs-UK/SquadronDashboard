@@ -152,7 +152,7 @@ function Restart-App {
 
   if (Get-Command npm -ErrorAction SilentlyContinue) {
     Write-Host '[update] npm install...'
-    cmd /c "npm install --omit=dev --quiet" | Out-Host
+    cmd /c "npm install --omit=dev --quiet --registry=https://registry.npmjs.org/" | Out-Host
   }
 
   $serverJs = Join-Path $Dir 'server.js'
