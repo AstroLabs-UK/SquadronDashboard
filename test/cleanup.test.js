@@ -7,13 +7,14 @@ const { removeTempFiles } = require('../lib/cleanup');
 
 const touch = (f) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'x'); };
 
+// Note: no 'a/Temp' case here - on Windows/macOS it is the same file as 'a/temp' and would be deleted too.
 test('deletes files named exactly "temp" at any depth, and only those', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sqn-clean-'));
   ['temp', 'a/temp', 'a/b/temp', 'public/temp'].forEach(f => touch(path.join(root, f)));
-  ['temp.txt', 'template.js', 'a/Temp', 'a/b/mytemp', 'server.js'].forEach(f => touch(path.join(root, f)));
+  ['temp.txt', 'template.js', 'a/b/mytemp', 'server.js'].forEach(f => touch(path.join(root, f)));
   assert.equal(removeTempFiles(root), 4);
   for (const f of ['temp', 'a/temp', 'a/b/temp', 'public/temp']) assert.equal(fs.existsSync(path.join(root, f)), false, f);
-  for (const f of ['temp.txt', 'template.js', 'a/Temp', 'a/b/mytemp', 'server.js']) assert.equal(fs.existsSync(path.join(root, f)), true, f);
+  for (const f of ['temp.txt', 'template.js', 'a/b/mytemp', 'server.js']) assert.equal(fs.existsSync(path.join(root, f)), true, f);
 });
 
 test('leaves node_modules, .git and data/ alone', () => {
