@@ -1,0 +1,36 @@
+# Runs on every push / pull request / release tag, against a FRESH checkout (what `git clone`
+# gives a new device). A file that exists only on the developer's machine fails here.
+name: CI
+on:
+  push:
+    branches: [Stable, main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  clean-checkout:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [18, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm ci --omit=dev --no-audit --no-fund
+      - name: Boot the app exactly as a new install would (node server.js, then /healthz)
+        shell: bash
+        run: |
+          PORT=3917 DATA_DIR="$RUNNER_TEMP/sqndash-data" node server.js > boot.log 2>&1 &
+          pid=$!
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3917/healthz > /dev/null 2>&1; then echo "healthz OK"; kill $pid; exit 0; fi
+            if ! kill -0 $pid 2>/dev/null; then break; fi
+            sleep 1
+          done
+          echo "App did not come up:"; cat boot.log; kill $pid 2>/dev/null; exit 1
+      - run: npm test

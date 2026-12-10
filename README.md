@@ -262,6 +262,18 @@ test/                  Node test suite
 
 ---
 
+## Releasing
+
+Before tagging a release, from a clean `git status`:
+
+```bash
+npm test
+bash scripts/release-check.sh   # clones the committed code, installs, boots it and checks /healthz
+```
+
+GitHub Actions (`.github/workflows/ci.yml`) repeats this on a fresh checkout for every push and tag
+(Linux + Windows, Node 18 + 22). Only tag a commit once CI is green - devices update to release tags.
+
 ## Troubleshooting
 
 | Symptom | What to try |

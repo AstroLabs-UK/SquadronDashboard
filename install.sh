@@ -230,7 +230,7 @@ fi
 
 echo "-> Installing npm dependencies..."
 cd "$DIR"
-npm install --omit=dev --registry=https://registry.npmjs.org/
+npm install --omit=dev --no-audit --no-fund --registry=https://registry.npmjs.org/
 
 # ---------- First-run theme into data.json ----------
 mkdir -p "$DIR/data"

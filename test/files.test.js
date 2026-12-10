@@ -61,3 +61,25 @@ test('Docker: the entrypoint script exists, is copied, and is not excluded by .d
   assert.match(ignore, /^!docker-entrypoint\.sh$/m);
   assert.match(fs.readFileSync(path.join(root, '.gitattributes'), 'utf8'), /\*\.sh text eol=lf/);
 });
+
+// The check above looks at the folder on disk, so a file that exists locally but was never
+// committed still passes. This one asks git: every file the app needs must be TRACKED, i.e. it
+// will be in a fresh `git clone`. (Skipped when run outside a git checkout, e.g. from a zip.)
+test('every required file is tracked by git (so a fresh clone has it)', t => {
+  const { execFileSync } = require('child_process');
+  let tracked;
+  try {
+    tracked = new Set(execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean));
+  } catch (e) { return t.skip('not a git checkout'); }
+  if (!tracked.size) return t.skip('no tracked files');
+  const untracked = [];
+  for (const file of jsFiles()) {
+    const src = fs.readFileSync(file, 'utf8');
+    for (const m of src.matchAll(/require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)) {
+      const base = path.resolve(path.dirname(file), m[1]);
+      const hit = [base, base + '.js', base + '.json', path.join(base, 'index.js')].find(p => fs.existsSync(p) && fs.statSync(p).isFile());
+      if (hit && !tracked.has(path.relative(root, hit).split(path.sep).join('/'))) untracked.push(path.relative(root, hit));
+    }
+  }
+  assert.deepEqual([...new Set(untracked)], [], 'required but NOT committed - git add these: ' + untracked.join(', '));
+});

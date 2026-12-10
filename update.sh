@@ -248,7 +248,7 @@ restart_app() {
   if uses_docker; then
     $SUDO docker compose up -d --build
   else
-    npm install --omit=dev --quiet --registry=https://registry.npmjs.org/
+    npm install --omit=dev --no-audit --no-fund --quiet --registry=https://registry.npmjs.org/
     $SUDO systemctl restart squadron-dashboard.service
     # `restart` starts it even if it was stopped, but make sure - a stopped dashboard is the worst outcome
     sleep 2
@@ -291,7 +291,7 @@ start_app() {
     for pid in $pids; do
       kill -9 "$pid" 2>/dev/null || true
     done
-    npm install --omit=dev --quiet --registry=https://registry.npmjs.org/ 2>/dev/null || true
+    npm install --omit=dev --no-audit --no-fund --quiet --registry=https://registry.npmjs.org/ 2>/dev/null || true
     nohup node "$DIR/server.js" >>"$DIR/data/sqndash.log" 2>&1 &
     echo "[start] started node in the background (http://localhost:3000) - log: data/sqndash.log"
     return 0

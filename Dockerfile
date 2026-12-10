@@ -5,7 +5,7 @@ WORKDIR /app
 # Dependencies first, so rebuilds are quick when only the code changed.
 # Uses the lockfile (exact versions) when the repo has one.
 COPY package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund; else npm install --omit=dev --no-audit --no-fund; fi
 
 COPY *.js ./
 COPY lib ./lib
