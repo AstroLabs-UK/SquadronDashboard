@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const { spawn } = require('child_process');
 const express = require('express');
 const { git, firstWord, isSha } = require('../lib/git');
 const release = require('../lib/release');
@@ -63,20 +64,25 @@ module.exports = function updateRoutes({ cwd, dataDir, requireEditor, limiter })
         const requestedAt = Date.now();
         autoUpdate.writeStatus(dataDir, 'requested', 'Force update requested…', { force: true });
         res.json({ ok: true, requestedAt, mode: 'in-process' });
-        // Respond first, then apply update on disk (no process restart)
-        setTimeout(async () => {
-          try {
-            autoUpdate.writeStatus(dataDir, 'running', 'Force update in progress…', { force: true });
-            const result = await autoUpdate.checkAndUpdate({ cwd, dataDir, force: true });
-            if (result.updated) {
-              console.log('[update] force update applied — ready on next launch (no restart)');
-            } else {
-              console.log('[update] force update: ' + result.reason);
-            }
-          } catch (e) {
-            console.error('[update] in-process failed', e);
+        // Respond first, then apply the update in a separate process - not by calling
+        // checkAndUpdate() on the modules already loaded into THIS running server. Those were
+        // loaded at startup and can't be refreshed without a restart, so a bug fixed on GitHub
+        // since this process started would otherwise never be picked up. scripts/update.js
+        // fetches a current copy of itself before doing anything else - see bootstrapUpdate()
+        // there - so this goes through the same self-healing path as the Pi/CLI updaters.
+        setTimeout(() => {
+          autoUpdate.writeStatus(dataDir, 'running', 'Force update in progress…', { force: true });
+          const child = spawn(process.execPath, [path.join(cwd, 'scripts', 'update.js'), '--force'], {
+            cwd,
+            stdio: ['ignore', 'pipe', 'pipe'],
+            env: { ...process.env, DATA_DIR: dataDir }
+          });
+          child.stdout.on('data', d => console.log('[update] ' + String(d).trim()));
+          child.stderr.on('data', d => console.error('[update] ' + String(d).trim()));
+          child.on('error', e => {
+            console.error('[update] could not start the updater process', e);
             autoUpdate.writeStatus(dataDir, 'error', String(e && e.message ? e.message : e), { force: true });
-          }
+          });
         }, 300);
         return;
       }

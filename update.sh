@@ -20,8 +20,13 @@
 # Settings saved from /edit live in the data/ folder, which is git-ignored, so
 # updating the code never touches them. This script also keeps a safety copy while
 # it updates and checks the settings are still there afterwards.
+#
+# Normally run in place, so DIR is just wherever this file sits. bootstrap-update.sh (see that
+# file) instead fetches a fresh copy of THIS script straight from GitHub and runs it from a temp
+# folder, so a bug in the copy on disk can't stop a device fixing itself - when it does that, it
+# sets SQNDASH_DIR to point back at the real app folder, which this still-in-place rule can't know.
 set -u
-DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+DIR="${SQNDASH_DIR:-$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)}"
 cd "$DIR" || exit 1
 OWNER="$(stat -c %U "$DIR")"
 if [ "$(id -u)" -eq 0 ]; then SUDO=""; SUDOQ=""; else SUDO="sudo"; SUDOQ="sudo -n"; fi

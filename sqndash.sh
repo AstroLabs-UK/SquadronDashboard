@@ -7,6 +7,13 @@ DIR="$SCRIPT_DIR"
 # If invoked via /usr/local/bin/sqndash wrapper, BASH_SOURCE may still be this file
 # when exec'd; DIR is the app root (same folder as this script after install).
 
+# Anything that fetches or applies code goes via bootstrap-update.sh, which runs a copy of
+# update.sh fetched fresh from GitHub rather than whatever is on disk here - see that file.
+# Falls back to the local update.sh on an old install that doesn't have it yet.
+update_entry() {
+  if [ -f "$DIR/bootstrap-update.sh" ]; then echo "$DIR/bootstrap-update.sh"; else echo "$DIR/update.sh"; fi
+}
+
 usage() {
   cat <<'EOF2'
 Squadron Dashboard — command line
@@ -50,9 +57,9 @@ case "${1:-}" in
   ""|--help|-h) usage ;;
   --start)      exec bash "$DIR/update.sh" --start ;;
   --stop)       exec bash "$DIR/update.sh" --stop ;;
-  --check|--version|-v) exec bash "$DIR/update.sh" --check ;;
-  --update|-u)  exec bash "$DIR/update.sh" ;;
-  --force-update|-f) exec bash "$DIR/update.sh" --force ;;
+  --check|--version|-v) exec bash "$(update_entry)" --check ;;
+  --update|-u)  exec bash "$(update_entry)" ;;
+  --force-update|-f) exec bash "$(update_entry)" --force ;;
   --restart|-r) exec bash "$DIR/update.sh" --restart ;;
   --set-pin)    set_pin "${2:-}" ;;
   --clear-pin)

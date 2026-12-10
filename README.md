@@ -255,10 +255,27 @@ scripts/               kiosk-wait-display.sh, update helpers
 routes/                API route modules
 data.example.json      Example settings shape
 install.sh             Pi installer
-update.sh              Host update helper
+update.sh              Host update helper - the actual update logic
+bootstrap-update.sh    Fetches update.sh fresh from GitHub and runs that (see "Self-healing updates")
 sqndash.sh / .ps1 / .cmd
 test/                  Node test suite
 ```
+
+## Self-healing updates
+
+Every update path - the Pi's scheduled timer, `sqndash --update` / `--force-update`, the Windows
+CLI, and the "Force update" button on /edit - fetches the update engine itself fresh from GitHub
+before running it, instead of trusting whatever copy happens to be on that device's disk:
+
+- **Linux / Pi / Docker:** `bootstrap-update.sh` fetches the target branch and checks out a
+  throwaway `git worktree` of it, then runs ITS `update.sh` (not the one already on disk).
+- **Windows / bare Node:** `scripts/update.js` does the same thing to itself (`bootstrapUpdate()`),
+  via the same worktree trick, before doing anything else.
+
+Either way, if GitHub can't be reached, or the fetched copy doesn't even pass `bash -n` / parse,
+it falls back to running the copy already on disk - a network blip never bricks a device. This
+means a bug in the update logic itself (not just the app) only has to be fixed and released once;
+every device picks it up on its next check, even one whose own copy of the fix can't run.
 
 ---
 
