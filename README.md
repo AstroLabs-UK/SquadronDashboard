@@ -249,6 +249,9 @@ server.js              HTTP application
 storage.js             Settings load / save / sanitize
 autoUpdate.js          Staged updates (no forced restart)
 updater.js             Supervised update requests
+lib/pointsDb.js        Local points database (gzip JSON, atomic writes)
+lib/pointsSync.js      Pushes pending awards to the sheet, oldest first
+lib/pointsService.js   Roster refresh + sync timers
 lib/                   Calendar, news, leaderboard, auth, themes, …
 public/                dashboard, edit, pin, status + logos
 scripts/               kiosk-wait-display.sh, update helpers
@@ -260,6 +263,27 @@ bootstrap-update.sh    Fetches update.sh fresh from GitHub and runs that (see "S
 sqndash.sh / .ps1 / .cmd
 test/                  Node test suite
 ```
+
+## Points (local first)
+
+The leaderboard and points awards run from a local database, `data/points-db.json.gz`
+(gzip-compressed, a few KB for a squadron, written atomically).
+
+- **Reads from the sheet:** only the ALL CADETS roster (name, flight, total points) from the
+  published Leaderboard tab, every 5 minutes. Master Log is not imported.
+- **Awards:** saved on the device first, so they work offline and count on the leaderboard straight
+  away. They are then pushed to the sheet in order, and retried until the sheet confirms them.
+- **No double counting:** the sheet is the baseline; an award is added only if the sheet has not
+  yet included it.
+- **Safe retries:** each award carries an id. The Apps Script refuses an id it has already written.
+  After updating `docs/points-apps-script.gs`, redeploy it as a new version (see the file's header).
+
+**Supabase (optional off-site copy):** set `supabase.url` and `supabase.serviceKey` in `data.json`
+(or the `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` environment variables). Create the table by running
+`docs/supabase-schema.sql` once. Awards are upserted by id, so retries are safe. Use the service key on
+the server only, never in the browser.
+
+---
 
 ## Self-healing updates
 

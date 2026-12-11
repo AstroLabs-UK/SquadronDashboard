@@ -352,7 +352,11 @@
         .then(function (body) { return { status: r.status, body: body }; });
     }).then(function (res) {
       if (res.body && res.body.ok) {
-        setStatus('Saved: ' + describe(points) + ' to ' + chosen, 'ok');
+        var savedMsg = 'Saved: ' + describe(points) + ' to ' + chosen;
+        if (res.body.synced) savedMsg += ' (in the sheet)';
+        else if (res.body.warning) savedMsg += '. ' + res.body.warning;
+        else savedMsg += ' (saved on this device, sending to the sheet…)';
+        setStatus(savedMsg, res.body.warning ? 'err' : 'ok');
         clearPoints();
         Array.prototype.forEach.call(presetsEl.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', 'false'); });
         reasonEl.value = '';

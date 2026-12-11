@@ -21,6 +21,11 @@
 //  Writes ONE new row: the first row (5-1000) where Name and ID are both blank. Existing rows are
 //  never changed, so totals add up. Only input cells are written (A, B, C, D, G, and H for custom);
 //  the formulas in E and F are left alone.
+//  Column I holds the dashboard's request id. An award whose id is already there is not written
+//  again, so a retry after a lost reply cannot double-award.
+//
+//  UPGRADING: paste this file over the old one, save, then Deploy > Manage deployments > Edit >
+//  New version > Deploy. The web app URL stays the same, so data.json does not change.
 
 // Optional shared secret. Must match "pointsWebhookSecret" in data.json. Leave both empty to turn the check off.
 const SECRET = 'TCVJuql6SdqLxbzT10i9rK7Z3GWgeijSrppBHhfEEOE';
@@ -31,6 +36,7 @@ const CUSTOM_COL = 8;               // H
 const ROSTER_SHEET = 'Leaderboard';
 const ROSTER_RANGE = 'A88:B163';    // name, flight - update if the roster moves
 const CUSTOM_IDS = ['p', 'o'];      // Custom Addition, Custom Deduction
+const REQUEST_COL = 9;              // I - the dashboard's award id, so a retried award is never written twice
 
 function doPost(e) {
   try {
@@ -48,6 +54,13 @@ function doPost(e) {
     if (!name || !id) return json({ ok: false, error: 'missing name or category' });
     if (isCustom && (!Number.isInteger(amount) || amount === 0)) return json({ ok: false, error: 'bad custom amount' });
 
+    // Retry safety: the dashboard sends a requestId with every award. If this id is already in the
+    // sheet, the earlier write went through (only the reply was lost), so report success and write nothing.
+    const requestId = String(body.requestId || '').trim().slice(0, 80);
+    if (requestId && requestIdExists(sheet, requestId)) {
+      return json({ ok: true, duplicate: true, name: name, categoryId: id });
+    }
+
     const row = findNewRow(sheet);
     if (row === -1) return json({ ok: false, error: 'Master Log is full (rows ' + FIRST_ROW + '-' + LAST_ROW + ')' });
 
@@ -58,11 +71,21 @@ function doPost(e) {
     sheet.getRange(row, 4).setValue(new Date());
     sheet.getRange(row, 7).setValue(String(body.reason || '').slice(0, 200));
     if (isCustom) sheet.getRange(row, CUSTOM_COL).setValue(amount);
+    if (requestId) sheet.getRange(row, REQUEST_COL).setValue(requestId);
 
     return json({ ok: true, name: name, categoryId: id, row: row });
   } catch (err) {
     return json({ ok: false, error: String(err) });
   }
+}
+
+function requestIdExists(sheet, requestId) {
+  const rows = LAST_ROW - FIRST_ROW + 1;
+  const ids = sheet.getRange(FIRST_ROW, REQUEST_COL, rows, 1).getValues();
+  for (let i = 0; i < ids.length; i++) {
+    if (String(ids[i][0]).trim() === requestId) return true;
+  }
+  return false;
 }
 
 // First row from FIRST_ROW to LAST_ROW where both Name (A) and ID (B) are blank.
