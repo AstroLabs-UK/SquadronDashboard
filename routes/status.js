@@ -65,7 +65,9 @@ module.exports = function statusRoutes({ store, cwd, dataDir, requireEditor, cal
     };
 
     status.dataJson = fs.existsSync(store.dataFile) ? 'ONLINE' : 'OFFLINE';
-    status.dataBackup = fs.existsSync(store.backupFile) ? 'ONLINE' : 'WARNING';
+    const health = require('../lib/backupService').backupHealth(dataDir);
+    status.dataBackup = health.status;
+    status.dataBackupText = health.text;
     status.editorPin = requireEditor.isProtected() ? 'ONLINE' : 'WARNING';
 
     const [weather, sheet] = await Promise.all([

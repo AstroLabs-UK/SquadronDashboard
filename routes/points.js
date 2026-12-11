@@ -24,6 +24,37 @@ module.exports = function pointsRoutes({ store, service, requireEditor, limiter 
     }
   });
 
+  // The cadet roster when it is kept on this device (leaderboardStorage 'device').
+  router.get('/api/points/roster', requireEditor, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const snap = service.db.getSnapshot();
+    res.json({ cadets: snap ? snap.cadets.map(c => ({ name: c.name, flight: c.flight })) : [] });
+  });
+
+  // Replaces the roster. Accepts lines of "Name, Flight" (or tab-separated). Refused when a sheet supplies the roster.
+  router.post('/api/points/roster', requireEditor, guard, (req, res) => {
+    if (store.load().leaderboardStorage !== 'device') {
+      return res.status(409).json({ ok: false, error: 'The roster comes from the sheet. Choose "This device only" to edit it here.' });
+    }
+    const text = typeof (req.body || {}).text === 'string' ? req.body.text : '';
+    const seen = new Set();
+    const cadets = [];
+    for (const raw of text.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      const parts = line.split(/\t|,/).map(p => p.trim());
+      const name = (parts[0] || '').slice(0, 80);
+      const flight = (parts[1] || '').slice(0, 40);
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      cadets.push({ name, flight });
+      if (cadets.length >= 500) break;
+    }
+    if (!cadets.length) return res.status(400).json({ ok: false, error: 'Add at least one cadet, one per line' });
+    service.db.setSnapshot(cadets, Date.now());
+    res.json({ ok: true, count: cadets.length });
+  });
+
   router.get('/api/points/presets', requireEditor, (req, res) => res.json({ presets: presetList() }));
 
   router.get('/api/points/cadets', requireEditor, async (req, res) => {

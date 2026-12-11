@@ -68,8 +68,9 @@ test('a run writes the same archive to both buckets, and one failing bucket does
     enabled: { r2: true, drive: false, supabase: false }
   }));
   const hits = [];
-  const svc = createBackupService({ dataDir: d, log: quiet, fetchImpl: async (url) => {
-    hits.push(url);
+  const svc = createBackupService({ dataDir: d, log: quiet, fetchImpl: async (url, opts = {}) => {
+    if (opts.method === 'PUT') hits.push(url); // uploads only; retention lists and deletes are separate
+    if (opts.method === 'GET') return { ok: true, status: 200, text: async () => '<ListBucketResult></ListBucketResult>' };
     return url.includes('/bad/') ? resp(500, { message: 'boom' }) : resp(200);
   } });
   const run = await svc.runNow();

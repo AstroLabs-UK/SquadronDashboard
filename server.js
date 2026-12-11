@@ -216,9 +216,13 @@ app.post('/api/theme', requireEditor, sensitiveLimiter, async (req, res) => {
 app.get('/theme-logo', async (req, res) => {
   try {
     const data = store.load();
-    // Custom unit crest overrides theme logo
+    const ownTheme = themeAssets.normalizeTheme(data.theme || 'rafac');
+    // ?t= previews another colour scheme (onboarding, /edit). Without it, the unit's own theme is used.
+    const asked = typeof req.query.t === 'string' && req.query.t ? themeAssets.normalizeTheme(req.query.t) : ownTheme;
+    const previewing = asked !== ownTheme;
+    // A custom unit crest belongs to the unit's own theme, so it does not show for other schemes.
     const crest = data.branding && data.branding.unitCrest;
-    if (crest && typeof crest === 'string' && crest.startsWith('data:image/')) {
+    if (!previewing && crest && typeof crest === 'string' && crest.startsWith('data:image/')) {
       const m = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(crest);
       if (m) {
         res.setHeader('Content-Type', m[1]);
@@ -226,7 +230,13 @@ app.get('/theme-logo', async (req, res) => {
         return res.send(Buffer.from(m[2], 'base64'));
       }
     }
-    const theme = data.theme || 'rafac';
+    // Crests for every scheme ship in public/, so the right one is always there, even offline.
+    const shipped = path.join(__dirname, 'public', themeAssets.THEMES[asked].file);
+    if (fs.existsSync(shipped)) {
+      res.setHeader('Cache-Control', 'no-cache');
+      return res.sendFile(shipped);
+    }
+    const theme = ownTheme;
     let file = themeAssets.getCachedLogoPath(DATA_DIR);
     if (!file) {
       await themeAssets.ensureThemeLogo({ dataDir: DATA_DIR, cwd: __dirname, theme });

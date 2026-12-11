@@ -105,6 +105,11 @@
   .status.ok { color: var(--ok); }
   .step { display: none; }
   .step.active { display: block; }
+  .img-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .img-preview { width: 72px; height: 72px; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(#ddd 0% 25%, #fff 0% 50%) 50% / 12px 12px; }
+  .img-preview:not([src]) { display: none; }
+  .img-actions { flex: 1; min-width: 180px; }
+  .img-buttons { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
   .setup-steps { margin: 10px 0 4px; padding-left: 20px; color: var(--deep-navy); font-size: 0.92rem; }
   .setup-steps li { margin-bottom: 8px; }
   .setup-steps .ghost { margin: 4px 0; padding: 8px 12px; }
@@ -153,6 +158,30 @@
             <input id="lon" type="number" step="0.0001">
           </div>
         </div>
+        <label>Unit crest <span class="hint">(optional, overrides the theme crest on the header)</span></label>
+        <div class="img-row">
+          <img id="crestPreview" alt="" class="img-preview">
+          <div class="img-actions">
+            <input type="file" id="crestFile" accept="image/png,image/svg+xml,image/webp,image/jpeg,.png,.svg,.webp,.jpg,.jpeg">
+            <div class="img-buttons">
+              <button type="button" class="ghost" onclick="uploadImage('crest')">Use this crest</button>
+              <button type="button" class="ghost" onclick="clearImage('crest')">Clear</button>
+            </div>
+          </div>
+        </div>
+        <div class="status" id="crestStatus"></div>
+        <label>Loading logo <span class="hint">(shown while the display starts)</span></label>
+        <div class="img-row">
+          <img id="loadingPreview" alt="" class="img-preview">
+          <div class="img-actions">
+            <input type="file" id="loadingFile" accept="image/png,image/svg+xml,image/webp,image/jpeg,.png,.svg,.webp,.jpg,.jpeg">
+            <div class="img-buttons">
+              <button type="button" class="ghost" onclick="uploadImage('loading')">Use this logo</button>
+              <button type="button" class="ghost" onclick="clearImage('loading')">Clear</button>
+            </div>
+          </div>
+        </div>
+        <div class="status" id="loadingStatus"></div>
       </div>
       <!-- 2 Panels -->
       <div class="step" data-step="2">
@@ -174,7 +203,13 @@
         <select id="lbStorage">
           <option value="none">Not now</option>
           <option value="sheet">Google Sheet (points tracker)</option>
+          <option value="device">This device only</option>
         </select>
+        <div id="lbDeviceBox" hidden>
+          <p class="hint">Add each cadet on their own line, as Name, Flight. Points are kept on this device and backed up with your other backups.</p>
+          <label for="lbCadets">Cadets</label>
+          <textarea id="lbCadets" rows="8" placeholder="Jane Smith, Alpha&#10;Sam Jones, Bravo" autocomplete="off"></textarea>
+        </div>
         <div id="lbSheetBox" hidden>
           <p class="hint">Set-up takes about five minutes. Do these in order:</p>
           <ol class="setup-steps">
@@ -305,6 +340,73 @@ function renderProgress() {
   document.getElementById('btnNext').textContent = step === STEPS - 1 ? 'Complete setup' : 'Continue';
 }
 
+// Logo and crest uploads: same resizing and routes as the settings page.
+const IMG_KINDS = {
+  crest: { input: 'crestFile', preview: 'crestPreview', status: 'crestStatus', route: '/api/branding/process-crest', clear: '/api/branding/clear-crest', key: 'unitCrest', size: 512 },
+  loading: { input: 'loadingFile', preview: 'loadingPreview', status: 'loadingStatus', route: '/api/branding/process-logo', clear: '/api/branding/clear-logo', key: 'loadingLogo', size: 512 }
+};
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(new Error('read failed'));
+    r.onload = () => resolve(r.result);
+    r.readAsDataURL(file);
+  });
+}
+function rasterToPng(file, maxSize) {
+  return new Promise((resolve, reject) => {
+    readAsDataUrl(file).then(src => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('could not read the image'));
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxSize || h > maxSize) {
+          if (w >= h) { h = Math.round(h * maxSize / w); w = maxSize; }
+          else { w = Math.round(w * maxSize / h); h = maxSize; }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h); // keep transparency
+        ctx.drawImage(img, 0, 0, w, h);
+        try { resolve(canvas.toDataURL('image/png')); } catch (e) { reject(e); }
+      };
+      img.src = src;
+    }, reject);
+  });
+}
+function imgStatus(kind, msg, bad) {
+  const el = document.getElementById(IMG_KINDS[kind].status);
+  if (el) { el.textContent = msg; el.style.color = bad ? 'var(--raf-red)' : ''; }
+}
+async function uploadImage(kind) {
+  const k = IMG_KINDS[kind];
+  const file = document.getElementById(k.input).files[0];
+  if (!file) return imgStatus(kind, 'Choose an image first.', true);
+  try {
+    imgStatus(kind, 'Saving…');
+    const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || '');
+    const dataUrl = isSvg ? await readAsDataUrl(file) : await rasterToPng(file, k.size);
+    if (isSvg && dataUrl.length > 1200000) throw new Error('SVG too large');
+    const res = await fetch(k.route, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: dataUrl }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error(j.error || ('HTTP ' + res.status));
+    document.getElementById(k.preview).src = dataUrl;
+    imgStatus(kind, 'Saved. The display will use it on its next reload.');
+  } catch (e) { imgStatus(kind, 'Failed: ' + (e.message || e), true); }
+}
+async function clearImage(kind) {
+  const k = IMG_KINDS[kind];
+  try {
+    const res = await fetch(k.clear, { method: 'POST', credentials: 'same-origin' });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.ok) throw new Error(j.error || 'clear failed');
+    document.getElementById(k.preview).removeAttribute('src');
+    document.getElementById(k.file || k.input).value = '';
+    imgStatus(kind, 'Cleared.');
+  } catch (e) { imgStatus(kind, 'Failed: ' + (e.message || e), true); }
+}
+
 function setStatus(msg, kind) {
   statusEl.textContent = msg || '';
   statusEl.className = 'status' + (kind ? ' ' + kind : '');
@@ -337,7 +439,11 @@ function applyName(name) {
 document.getElementById('unitTheme').addEventListener('change', e => applyTheme(e.target.value));
 document.getElementById('squadronName').addEventListener('input', e => applyName(e.target.value));
 
-function lbShow() { document.getElementById('lbSheetBox').hidden = document.getElementById('lbStorage').value !== 'sheet'; }
+function lbShow() {
+  const v = document.getElementById('lbStorage').value;
+  document.getElementById('lbSheetBox').hidden = v !== 'sheet';
+  document.getElementById('lbDeviceBox').hidden = v !== 'device';
+}
 function calShow() { document.getElementById('calIcsBox').hidden = document.getElementById('calType').value !== 'ics'; }
 document.getElementById('lbStorage').addEventListener('change', lbShow);
 document.getElementById('calType').addEventListener('change', calShow);
@@ -355,6 +461,7 @@ document.getElementById('btnCopyScript').addEventListener('click', async () => {
 });
 
 async function loadExisting() {
+  // Show the logo and crest already saved on this device.
   try {
     const r = await fetch('/api/data', { cache: 'no-store', credentials: 'same-origin' });
     if (!r.ok) return;
@@ -363,6 +470,9 @@ async function loadExisting() {
     if (d.theme) document.getElementById('unitTheme').value = normalizeTheme(d.theme);
     applyTheme(d.theme);
     applyName(d.squadronName);
+    const br = d.branding || {};
+    if (br.unitCrest && String(br.unitCrest).startsWith('data:image/')) document.getElementById('crestPreview').src = br.unitCrest;
+    if (br.loadingLogo && String(br.loadingLogo).startsWith('data:image/')) document.getElementById('loadingPreview').src = br.loadingLogo;
     if (d.location) {
       document.getElementById('locName').value = d.location.name || '';
       document.getElementById('lat').value = d.location.lat != null ? d.location.lat : '';
@@ -376,7 +486,7 @@ async function loadExisting() {
     document.getElementById('showFlightLeaderboard').checked = !!d.showFlightLeaderboard;
     document.getElementById('leaderboardCsvUrl').value = d.leaderboardCsvUrl || '';
     document.getElementById('pointsWebhookUrl').value = d.pointsWebhookUrl || '';
-    document.getElementById('lbStorage').value = d.leaderboardCsvUrl ? 'sheet' : 'none';
+    document.getElementById('lbStorage').value = d.leaderboardStorage || (d.leaderboardCsvUrl ? 'sheet' : 'none');
     document.getElementById('calType').value = d.calendarAccounts && d.calendarAccounts.some(a => a && a.type === 'ics') ? 'ics' : 'none';
     lbShow(); calShow();
     document.getElementById('calendarDays').value = d.calendarDays || 60;
@@ -393,7 +503,8 @@ async function loadExisting() {
 
 function collectPatch() {
   const icsUrl = document.getElementById('calType').value === 'ics' ? (document.getElementById('icsUrl').value || '').trim() : '';
-  const sheetOn = document.getElementById('lbStorage').value === 'sheet';
+  const lbMode = document.getElementById('lbStorage').value;
+  const sheetOn = lbMode === 'sheet';
   const patch = {
     squadronName: document.getElementById('squadronName').value.trim(),
     theme: document.getElementById('unitTheme').value,
@@ -411,6 +522,7 @@ function collectPatch() {
       chainOfCommand: document.getElementById('w-chainOfCommand').checked
     },
     showFlightLeaderboard: document.getElementById('showFlightLeaderboard').checked,
+    leaderboardStorage: lbMode,
     leaderboardCsvUrl: sheetOn ? document.getElementById('leaderboardCsvUrl').value.trim() : '',
     pointsWebhookUrl: sheetOn ? document.getElementById('pointsWebhookUrl').value.trim() : '',
     pointsWebhookSecret: sheetOn ? document.getElementById('pointsWebhookSecret').value.trim() : '',
@@ -446,6 +558,15 @@ async function complete() {
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) { setStatus(j.error || 'Save failed', 'err'); return; }
+    if (document.getElementById('lbStorage').value === 'device') {
+      const rr = await fetch('/api/points/roster', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: document.getElementById('lbCadets').value })
+      });
+      const rj = await rr.json().catch(() => ({}));
+      if (!rr.ok) { setStatus(rj.error || 'Could not save the cadet list', 'err'); return; }
+    }
     setStatus('Setup complete. Opening the room display…', 'ok');
     setTimeout(() => { location.href = '/'; }, 800);
   } catch (e) {

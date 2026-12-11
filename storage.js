@@ -218,6 +218,7 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
       const v = incoming.pointsWebhookUrl.trim();
       if (v === '' || /^https:\/\/[^\s]+$/i.test(v)) out.pointsWebhookUrl = v;
     }
+    if (['none', 'sheet', 'device'].includes(incoming.leaderboardStorage)) out.leaderboardStorage = incoming.leaderboardStorage;
     if (isStr(incoming.pointsWebhookSecret)) out.pointsWebhookSecret = incoming.pointsWebhookSecret.trim().slice(0, 200);
     for (const k of ['leaderboardCsvUrl', 'eventsSeeMoreUrl', 'errorReportUrl']) {
       if (isStr(incoming[k])) {
