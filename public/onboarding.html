@@ -105,6 +105,9 @@
   .status.ok { color: var(--ok); }
   .step { display: none; }
   .step.active { display: block; }
+  .setup-steps { margin: 10px 0 4px; padding-left: 20px; color: var(--deep-navy); font-size: 0.92rem; }
+  .setup-steps li { margin-bottom: 8px; }
+  .setup-steps .ghost { margin: 4px 0; padding: 8px 12px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   @media (max-width: 480px) { .grid2 { grid-template-columns: 1fr; } }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -165,17 +168,52 @@
       </div>
       <!-- 3 Leaderboard -->
       <div class="step" data-step="3">
-        <h2>Leaderboard CSV</h2>
-        <p class="hint">Google Sheets → File → Share → Publish to web → CSV. Needed if the leaderboard panel is on.</p>
-        <label for="leaderboardCsvUrl">CSV URL</label>
-        <input id="leaderboardCsvUrl" type="url" placeholder="https://docs.google.com/.../pub?output=csv">
+        <h2>Leaderboard</h2>
+        <p class="hint">Where should the points live?</p>
+        <label for="lbStorage">Points stored in</label>
+        <select id="lbStorage">
+          <option value="none">Not now</option>
+          <option value="sheet">Google Sheet (points tracker)</option>
+        </select>
+        <div id="lbSheetBox" hidden>
+          <p class="hint">Set-up takes about five minutes. Do these in order:</p>
+          <ol class="setup-steps">
+            <li>Open your points sheet, then <em>Extensions → Apps Script</em>.</li>
+            <li>
+              <button type="button" class="ghost" id="btnCopyScript">Copy setup script</button><br>
+              Delete the code already in the editor, paste this in, then Save.
+            </li>
+            <li>In the toolbar pick <em>setupCustomAmount</em> and press Run. Allow access when asked.</li>
+            <li><em>Deploy → New deployment → Web app.</em> Execute as: <em>Me</em>. Who has access: <em>Anyone</em>. Copy the web app URL and paste it below.</li>
+            <li><em>File → Share → Publish to web</em>, choose the <em>Leaderboard</em> tab, format CSV, then paste that link below too.</li>
+          </ol>
+          <label for="pointsWebhookUrl">Web app URL (from step 4)</label>
+          <input id="pointsWebhookUrl" type="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+          <label for="pointsWebhookSecret">Secret (leave blank if the script's SECRET is blank)</label>
+          <input id="pointsWebhookSecret" type="password" autocomplete="off">
+          <label for="leaderboardCsvUrl">Published CSV link (from step 5)</label>
+          <input id="leaderboardCsvUrl" type="url" placeholder="https://docs.google.com/.../pub?output=csv" autocomplete="off">
+          <div class="status" id="copyStatus"></div>
+        </div>
       </div>
       <!-- 4 Calendar -->
       <div class="step" data-step="4">
-        <h2>Calendar (events)</h2>
-        <p class="hint">Optional ICS feed for the events panel. TimeTree and more calendars can be added on /edit.</p>
-        <label for="icsUrl">ICS URL</label>
-        <input id="icsUrl" type="url" placeholder="https://…/calendar.ics">
+        <h2>Calendar</h2>
+        <p class="hint">Choose which calendar feeds the events panel.</p>
+        <label for="calType">Calendar to link</label>
+        <select id="calType">
+          <option value="none">Not now</option>
+          <option value="ics">Google Calendar (or any ICS feed)</option>
+          <option value="timetree">TimeTree (sign in on /edit after setup)</option>
+        </select>
+        <div id="calIcsBox" hidden>
+          <ol class="setup-steps">
+            <li>In Google Calendar, open the calendar's <em>Settings</em> and find <em>Integrate calendar</em>.</li>
+            <li>Copy <em>Secret address in iCal format</em> and paste it below.</li>
+          </ol>
+          <label for="icsUrl">ICS link</label>
+          <input id="icsUrl" type="url" placeholder="https://…/calendar.ics" autocomplete="off">
+        </div>
         <label for="calendarDays">Days ahead to show</label>
         <input id="calendarDays" type="number" min="7" max="365" value="60">
       </div>
@@ -299,6 +337,23 @@ function applyName(name) {
 document.getElementById('unitTheme').addEventListener('change', e => applyTheme(e.target.value));
 document.getElementById('squadronName').addEventListener('input', e => applyName(e.target.value));
 
+function lbShow() { document.getElementById('lbSheetBox').hidden = document.getElementById('lbStorage').value !== 'sheet'; }
+function calShow() { document.getElementById('calIcsBox').hidden = document.getElementById('calType').value !== 'ics'; }
+document.getElementById('lbStorage').addEventListener('change', lbShow);
+document.getElementById('calType').addEventListener('change', calShow);
+document.getElementById('btnCopyScript').addEventListener('click', async () => {
+  const st = document.getElementById('copyStatus');
+  try {
+    const text = await (await fetch('/api/points/setup-script', { cache: 'no-store' })).text();
+    await navigator.clipboard.writeText(text);
+    st.textContent = 'Copied. Paste it into the Apps Script editor.';
+    st.className = 'status ok';
+  } catch (e) {
+    st.textContent = 'Could not copy automatically. Open ' + location.origin + '/api/points/setup-script, select all and copy.';
+    st.className = 'status err';
+  }
+});
+
 async function loadExisting() {
   try {
     const r = await fetch('/api/data', { cache: 'no-store', credentials: 'same-origin' });
@@ -320,6 +375,10 @@ async function loadExisting() {
     });
     document.getElementById('showFlightLeaderboard').checked = !!d.showFlightLeaderboard;
     document.getElementById('leaderboardCsvUrl').value = d.leaderboardCsvUrl || '';
+    document.getElementById('pointsWebhookUrl').value = d.pointsWebhookUrl || '';
+    document.getElementById('lbStorage').value = d.leaderboardCsvUrl ? 'sheet' : 'none';
+    document.getElementById('calType').value = d.calendarAccounts && d.calendarAccounts.some(a => a && a.type === 'ics') ? 'ics' : 'none';
+    lbShow(); calShow();
     document.getElementById('calendarDays').value = d.calendarDays || 60;
     const ics = (d.calendarAccounts || []).find(a => a && a.type === 'ics' && a.url);
     if (ics) document.getElementById('icsUrl').value = ics.url;
@@ -333,7 +392,8 @@ async function loadExisting() {
 }
 
 function collectPatch() {
-  const icsUrl = (document.getElementById('icsUrl').value || '').trim();
+  const icsUrl = document.getElementById('calType').value === 'ics' ? (document.getElementById('icsUrl').value || '').trim() : '';
+  const sheetOn = document.getElementById('lbStorage').value === 'sheet';
   const patch = {
     squadronName: document.getElementById('squadronName').value.trim(),
     theme: document.getElementById('unitTheme').value,
@@ -351,7 +411,9 @@ function collectPatch() {
       chainOfCommand: document.getElementById('w-chainOfCommand').checked
     },
     showFlightLeaderboard: document.getElementById('showFlightLeaderboard').checked,
-    leaderboardCsvUrl: document.getElementById('leaderboardCsvUrl').value.trim(),
+    leaderboardCsvUrl: sheetOn ? document.getElementById('leaderboardCsvUrl').value.trim() : '',
+    pointsWebhookUrl: sheetOn ? document.getElementById('pointsWebhookUrl').value.trim() : '',
+    pointsWebhookSecret: sheetOn ? document.getElementById('pointsWebhookSecret').value.trim() : '',
     calendarDays: parseInt(document.getElementById('calendarDays').value, 10) || 60,
     eventsSeeMoreUrl: document.getElementById('eventsSeeMoreUrl').value.trim(),
     instagramEmbedCode: document.getElementById('instagramEmbedCode').value,
