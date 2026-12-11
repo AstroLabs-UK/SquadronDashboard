@@ -278,7 +278,10 @@ The leaderboard and points awards run from a local database, `data/points-db.jso
 - **Safe retries:** each award carries an id. The Apps Script refuses an id it has already written.
   After updating `docs/points-apps-script.gs`, redeploy it as a new version (see the file's header).
 
-Supabase and off-site backups are not wired up yet; they will plug into the same sync step.
+**Supabase (optional off-site copy):** set `supabase.url` and `supabase.serviceKey` in `data.json`
+(or the `SUPABASE_URL` and `SUPABASE_SERVICE_KEY` environment variables). Create the table by running
+`docs/supabase-schema.sql` once. Awards are upserted by id, so retries are safe. Use the service key on
+the server only, never in the browser.
 
 ---
 

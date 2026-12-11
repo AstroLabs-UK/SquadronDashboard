@@ -49,7 +49,7 @@ module.exports = function pointsRoutes({ store, service, requireEditor, limiter 
       const { award, duplicate } = service.db.addAward({ id: requestId, ...check.value });
 
       // Push in the background: the staff member gets an answer straight away.
-      service.sync.run().catch(() => {});
+      service.runSyncs();
 
       const webhookSet = /^https:\/\//i.test(String(data.pointsWebhookUrl || '').trim());
       const pending = service.db.pending().length;

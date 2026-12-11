@@ -584,6 +584,15 @@ const pointsService = require('./lib/pointsService').createPointsService({ store
 pointsService.start();
 app.use(require('./routes/leaderboard')({ store, service: pointsService }));
 app.use(require('./routes/points')({ store, service: pointsService, requireEditor, limiter: sensitiveLimiter }));
+// Daily backups to Cloudflare R2, Google Drive and Supabase (settings in data/backup-config.json).
+const backupService = require('./lib/backupService').createBackupService({
+  dataDir: DATA_DIR,
+  supabaseStatus: () => pointsService.remote.lastStatus(),
+  log: console
+});
+setInterval(() => { backupService.runIfDue(); }, 10 * 60 * 1000).unref();
+setTimeout(() => { backupService.runIfDue(); }, 60 * 1000).unref();
+app.use(require('./routes/backup')({ dataDir: DATA_DIR, backups: backupService, requireEditor, limiter: sensitiveLimiter }));
 app.use(require('./routes/status')({ store, cwd: __dirname, dataDir: DATA_DIR, requireEditor, calendar }));
 app.use(require('./routes/schedule')({ store, calendar }));
 app.use(control.router);

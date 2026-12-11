@@ -77,7 +77,7 @@
   h2 { margin: 0 0 10px; font-size: 1.15rem; color: var(--raf-navy); }
   .hint { color: var(--muted); font-size: 0.9rem; margin: 0 0 12px; }
   label { display: block; margin: 12px 0 4px; font-size: 0.85rem; color: var(--raf-navy); font-weight: 600; }
-  input[type=text], input[type=url], input[type=number], input[type=time],
+  input[type=text], input[type=url], input[type=number], input[type=time], input[type=password],
   select, textarea {
     width: 100%; padding: 10px 12px; border-radius: 6px;
     border: 1px solid var(--border); background: var(--white); color: var(--deep-navy);
@@ -193,7 +193,46 @@
         <textarea id="instagramEmbedCode" rows="3" placeholder="Paste embed HTML from Instagram"></textarea>
       </div>
       <!-- 6 Done -->
+      <!-- 6 Backups -->
       <div class="step" data-step="6">
+        <h2>Backups</h2>
+        <p class="hint">Copies of the points and settings are taken every night, so nothing is lost if the Pi fails. Each place is optional; the secrets stay on this device only.</p>
+
+        <label class="check"><input type="checkbox" id="bkDrive"> Google Drive</label>
+        <div id="bkDriveBox" hidden>
+          <label for="gClientId">Google client ID</label>
+          <input id="gClientId" type="text" autocomplete="off">
+          <label for="gClientSecret">Google client secret</label>
+          <input id="gClientSecret" type="password" autocomplete="off" placeholder="(saved - leave blank to keep)">
+          <div class="actions"><button type="button" class="ghost" id="btnGoogle">Connect Google Drive</button></div>
+          <div class="status" id="gStatus"></div>
+        </div>
+
+        <label class="check"><input type="checkbox" id="bkR2"> Cloudflare R2 (two buckets)</label>
+        <div id="bkR2Box" hidden>
+          <label for="r2Account">Account ID</label>
+          <input id="r2Account" type="text" autocomplete="off">
+          <div class="grid2">
+            <div><label for="r2BucketA">Bucket 1</label><input id="r2BucketA" type="text" autocomplete="off"></div>
+            <div><label for="r2BucketB">Bucket 2 (second copy)</label><input id="r2BucketB" type="text" autocomplete="off"></div>
+          </div>
+          <label for="r2Key">Access key ID</label>
+          <input id="r2Key" type="text" autocomplete="off">
+          <label for="r2Secret">Secret access key</label>
+          <input id="r2Secret" type="password" autocomplete="off" placeholder="(saved - leave blank to keep)">
+        </div>
+
+        <label class="check"><input type="checkbox" id="bkSupabase"> Supabase (live copy of every award)</label>
+        <div id="bkSupabaseBox" hidden>
+          <label for="sbUrl">Supabase project URL</label>
+          <input id="sbUrl" type="url" placeholder="https://xxxx.supabase.co" autocomplete="off">
+          <label for="sbKey">Service key</label>
+          <input id="sbKey" type="password" autocomplete="off" placeholder="(saved - leave blank to keep)">
+        </div>
+      </div>
+
+      <!-- 7 Finish -->
+      <div class="step" data-step="7">
         <h2>Finish</h2>
         <p class="hint">Save to mark setup complete. The room screen will leave the QR page and run the normal dashboard. You can fine-tune everything on /edit anytime.</p>
         <p class="hint">Skip leaves existing settings exactly as they are and only dismisses setup.</p>
@@ -208,7 +247,7 @@
     </div>
   </div>
 <script>
-const STEPS = 7;
+const STEPS = 8;
 let step = 0;
 const progress = document.getElementById('progress');
 const statusEl = document.getElementById('status');
@@ -371,16 +410,123 @@ async function skip() {
   }
 }
 
-document.getElementById('btnNext').onclick = () => {
-  if (step >= STEPS - 1) complete();
-  else { step++; renderProgress(); setStatus(''); }
+document.getElementById('btnNext').onclick = async () => {
+  if (step >= STEPS - 1) return complete();
+  if (step === 6) {
+    try { setStatus('Saving backup settings…'); await saveBackups(); }
+    catch (e) { return setStatus(e.message || String(e), 'err'); }
+  }
+  step++; renderProgress(); setStatus('');
 };
 document.getElementById('btnBack').onclick = () => {
   if (step > 0) { step--; renderProgress(); setStatus(''); }
 };
 document.getElementById('btnSkip').onclick = skip;
 
+
+// ---- Backups (step 6): saved to this device's backup settings, never to data.json ----
+function bkShowBoxes() {
+  document.getElementById('bkDriveBox').hidden = !document.getElementById('bkDrive').checked;
+  document.getElementById('bkR2Box').hidden = !document.getElementById('bkR2').checked;
+  document.getElementById('bkSupabaseBox').hidden = !document.getElementById('bkSupabase').checked;
+}
+['bkDrive','bkR2','bkSupabase'].forEach(id => document.getElementById(id).addEventListener('change', bkShowBoxes));
+
+async function loadBackups() {
+  try {
+    const r = await fetch('/api/backup/config', { cache: 'no-store', credentials: 'same-origin' });
+    if (!r.ok) return;
+    const c = await r.json();
+    document.getElementById('gClientId').value = c.googleClientId || '';
+    document.getElementById('gClientSecret').placeholder = c.hasGoogleClientSecret ? '(saved - leave blank to keep)' : '';
+    document.getElementById('r2Account').value = c.r2.accountId || '';
+    document.getElementById('r2BucketA').value = c.r2.bucketA || '';
+    document.getElementById('r2BucketB').value = c.r2.bucketB || '';
+    document.getElementById('r2Key').value = c.r2.accessKeyId || '';
+    document.getElementById('r2Secret').placeholder = c.r2.hasSecretAccessKey ? '(saved - leave blank to keep)' : '';
+    document.getElementById('bkDrive').checked = !!c.enabled.drive;
+    document.getElementById('bkR2').checked = !!c.enabled.r2;
+    document.getElementById('bkSupabase').checked = !!c.enabled.supabase;
+    document.getElementById('gStatus').textContent = c.googleSignedIn ? 'Google Drive is connected on this device.' : '';
+    bkShowBoxes();
+  } catch (e) { /* empty form */ }
+}
+
+function bkPatch() {
+  return {
+    googleClientId: document.getElementById('gClientId').value.trim(),
+    googleClientSecret: document.getElementById('gClientSecret').value.trim(),
+    r2: {
+      accountId: document.getElementById('r2Account').value.trim(),
+      bucketA: document.getElementById('r2BucketA').value.trim(),
+      bucketB: document.getElementById('r2BucketB').value.trim(),
+      accessKeyId: document.getElementById('r2Key').value.trim(),
+      secretAccessKey: document.getElementById('r2Secret').value.trim()
+    },
+    enabled: {
+      drive: document.getElementById('bkDrive').checked,
+      r2: document.getElementById('bkR2').checked,
+      supabase: document.getElementById('bkSupabase').checked
+    }
+  };
+}
+
+async function saveBackups() {
+  const r = await fetch('/api/backup/config', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(bkPatch())
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Could not save the backup settings');
+  // Supabase: its URL and key go in the same secret store
+  const sbUrl = document.getElementById('sbUrl').value.trim();
+  const sbKey = document.getElementById('sbKey').value.trim();
+  if (sbUrl || sbKey) {
+    const r2 = await fetch('/api/backup/supabase', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: sbUrl, serviceKey: sbKey })
+    });
+    if (!r2.ok) throw new Error('Could not save the Supabase details');
+  }
+}
+
+document.getElementById('btnGoogle').addEventListener('click', async () => {
+  const g = document.getElementById('gStatus');
+  g.className = 'status';
+  g.textContent = 'Starting Google sign-in…';
+  try {
+    await saveBackups();
+    const r = await fetch('/api/backup/google/start', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Could not start Google sign-in');
+    g.textContent = 'On your phone, go to ' + j.verificationUrl + ' and enter the code: ' + j.userCode;
+    g.className = 'status ok';
+    pollGoogle(j.intervalSec || 5);
+  } catch (e) {
+    g.textContent = e.message || String(e);
+    g.className = 'status err';
+  }
+});
+
+function pollGoogle(sec) {
+  const g = document.getElementById('gStatus');
+  setTimeout(async () => {
+    try {
+      const j = await (await fetch('/api/backup/google/status', { cache: 'no-store', credentials: 'same-origin' })).json();
+      if (j.state === 'done') { g.textContent = 'Google Drive connected on this device.'; g.className = 'status ok'; return; }
+      if (j.state === 'pending' || j.state === 'slow_down') return pollGoogle(j.intervalSec || sec);
+      g.textContent = j.state === 'denied' ? 'Access was refused. Try again if you want Drive backups.'
+        : j.state === 'expired' ? 'The code expired. Press Connect again.'
+        : (j.error || 'Google sign-in failed');
+      g.className = 'status err';
+    } catch (e) { return pollGoogle(sec); }
+  }, sec * 1000);
+}
+
 loadExisting().then(renderProgress);
+loadBackups();
 </script>
 </body>
 </html>

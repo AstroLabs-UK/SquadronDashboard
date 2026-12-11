@@ -103,10 +103,25 @@ test('prune removes only old awards the sheet already has', () => {
   c.set(20);
   const old = db.addAward({ id: 'old', name: 'A', categoryId: 'b', points: 1 }).award;
   db.markSynced(old.id, 30);
+  db.markRemoteSynced(old.id, 30);
   const pendingOld = db.addAward({ id: 'pend', name: 'A', categoryId: 'b', points: 1 }).award;
   c.set(KEEP_COVERED_MS + 1000);
   db.setSnapshot([{ name: 'A', flight: '', points: 1 }], KEEP_COVERED_MS + 500);
   const removed = db.prune();
   assert.equal(removed, 1);
   assert.deepEqual(db.pending().map(a => a.id), [pendingOld.id], 'pending award is never pruned');
+});
+
+test('prune waits until both the sheet and Supabase have the award', () => {
+  const c = clock(0);
+  const db = new PointsDb({ file: tmpFile(), now: c.now, log: quiet });
+  db.setSnapshot([{ name: 'A', flight: '', points: 0 }], 10);
+  c.set(20);
+  const a = db.addAward({ id: 'half', name: 'A', categoryId: 'b', points: 1 }).award;
+  db.markSynced(a.id, 30);
+  c.set(KEEP_COVERED_MS + 1000);
+  db.setSnapshot([{ name: 'A', flight: '', points: 1 }], KEEP_COVERED_MS + 500);
+  assert.equal(db.prune(), 0, 'not yet on Supabase, so kept');
+  db.markRemoteSynced(a.id, 40);
+  assert.equal(db.prune(), 1);
 });
