@@ -568,107 +568,174 @@
 
   /* Sleep mode: full black cover until woken via /edit PIN */
   /* Full black cover for sleep mode — TV has no touch; wake is HDMI-on or /edit PIN */
+  /* First-run setup screen shown on the room display. Sized from the screen itself (vw/vh/vmin)
+     so the same layout fits any TV, monitor or tablet without scrolling. Same palette as the board. */
   #onboardGate {
     display: none;
     position: fixed;
     inset: 0;
     z-index: 250000;
-    background: #071525;
-    color: #F4F6F8;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 24px;
+    background: var(--off-white);
+    color: var(--deep-navy);
     flex-direction: column;
-    gap: 16px;
+    font-family: "Inter", Arial, Helvetica, sans-serif;
+    overflow: hidden;
   }
   #onboardGate.show { display: flex; }
-  #onboardGate h1 {
+  #onboardGate .og-head {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: min(2vmin, 18px);
+    padding: min(2.2vh, 18px) min(3vw, 28px);
+    background: var(--raf-navy);
+    color: var(--white);
+    border-bottom: 3px solid var(--raf-blue);
+  }
+  #onboardGate .og-head img {
+    width: min(11vh, 11vw, 96px);
+    height: min(11vh, 11vw, 96px);
+    object-fit: contain;
+    flex: 0 0 auto;
+  }
+  body[data-theme="acf"] #onboardGate .og-head img, body[data-theme="scc"] #onboardGate .og-head img,
+  body[data-theme="ccf"] #onboardGate .og-head img, body[data-theme="vcc"] #onboardGate .og-head img { border-radius: 0; }
+  #onboardGate .og-head h1 {
     margin: 0;
-    font-size: clamp(22px, 4vw, 36px);
-    color: #fff;
+    font-size: clamp(18px, min(4.4vh, 4vw), 46px);
     font-weight: 800;
+    line-height: 1.15;
+    color: var(--white);
   }
-  #onboardGate .lead {
-    margin: 0;
-    max-width: 640px;
-    color: #c5d0db;
-    font-size: clamp(15px, 2.2vw, 18px);
-    line-height: 1.4;
-  }
-  #onboardGate .steps {
-    list-style: none;
-    margin: 4px 0 0;
-    padding: 0;
-    max-width: min(720px, 94vw);
-    text-align: left;
+  #onboardGate .og-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    gap: min(2.4vh, 22px);
+    padding: min(3vh, 26px) min(3vw, 32px);
+    text-align: left;
   }
-  #onboardGate .steps li {
+  #onboardGate .og-body > * { flex-shrink: 0; }
+  #onboardGate .og-lead {
+    margin: 0;
+    color: var(--muted);
+    font-size: clamp(14px, min(2.6vh, 2.2vw), 26px);
+    text-align: center;
+  }
+  #onboardGate .og-grid {
+    width: 100%;
+    max-width: 1500px;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: min(3vw, 40px);
+    align-items: center;
+  }
+  #onboardGate .og-steps {
+    list-style: none;
+    margin: 0;
+    padding: 0;
     display: flex;
-    gap: 14px;
-    align-items: flex-start;
-    background: #0d1c2c;
-    border: 1px solid #2a3f55;
-    border-radius: 10px;
-    padding: 14px 16px;
+    flex-direction: column;
+    gap: min(1.6vh, 14px);
+    min-width: 0;
   }
-  #onboardGate .steps .num {
+  #onboardGate .og-steps li {
+    display: flex;
+    gap: min(1.6vw, 16px);
+    align-items: flex-start;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-left: 6px solid var(--raf-red);
+    border-radius: 3px;
+    box-shadow: 0 2px 8px rgba(7, 21, 37, 0.08);
+    padding: min(1.8vh, 16px) min(1.6vw, 18px);
+  }
+  #onboardGate .og-num {
     flex: 0 0 auto;
-    width: 40px;
-    height: 40px;
+    width: clamp(32px, min(5vh, 4vw), 52px);
+    height: clamp(32px, min(5vh, 4vw), 52px);
     border-radius: 50%;
-    background: #0066A1;
-    color: #fff;
+    background: var(--raf-navy);
+    color: var(--white);
     font-weight: 800;
-    font-size: 20px;
+    font-size: clamp(16px, min(3vh, 2.6vw), 28px);
     display: flex;
     align-items: center;
     justify-content: center;
   }
-  #onboardGate .steps .body { flex: 1; min-width: 0; }
-  #onboardGate .steps strong {
+  #onboardGate .og-step-body { flex: 1; min-width: 0; }
+  #onboardGate .og-step-body strong {
     display: block;
-    font-size: clamp(16px, 2.4vw, 20px);
-    color: #fff;
+    font-size: clamp(15px, min(2.6vh, 2.2vw), 24px);
+    color: var(--raf-navy);
     margin-bottom: 4px;
   }
-  #onboardGate .steps span {
+  #onboardGate .og-step-body span {
     display: block;
-    font-size: clamp(14px, 2vw, 17px);
-    color: #a8b4c0;
+    font-size: clamp(13px, min(2.2vh, 1.8vw), 20px);
+    color: var(--muted);
     line-height: 1.4;
   }
-  #onboardGate .warn {
-    max-width: min(720px, 94vw);
+  #onboardGate .og-side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  #onboardGate .og-qr-box {
+    padding: min(1.4vmin, 14px);
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    display: inline-flex;
+    box-shadow: 0 2px 8px rgba(7, 21, 37, 0.08);
+  }
+  #onboardGate .og-qr-box img, #onboardGate .og-qr-box canvas { display: block; }
+  #onboardGate .url {
+    font-size: clamp(12px, min(2vh, 1.6vw), 18px);
+    color: var(--raf-blue);
+    word-break: break-all;
+    text-align: center;
+    max-width: min(90vw, 520px);
+    font-weight: 600;
+  }
+  #onboardGate .og-warn {
+    width: 100%;
+    max-width: 1500px;
     margin: 0;
-    padding: 14px 16px;
-    border-radius: 10px;
-    background: #3a2208;
-    border: 2px solid #e6a23c;
-    color: #ffe6b8;
-    font-size: clamp(15px, 2.3vw, 19px);
-    font-weight: 700;
+    padding: min(1.6vh, 14px) min(2vw, 18px);
+    border-radius: 3px;
+    background: var(--light-blue);
+    border-left: 6px solid var(--raf-red);
+    color: var(--raf-navy);
+    font-size: clamp(13px, min(2.2vh, 1.9vw), 20px);
+    font-weight: 600;
     line-height: 1.35;
   }
-  #onboardGate .warn em {
-    font-style: normal;
-    color: #fff;
-    text-decoration: underline;
+  #onboardGate .og-warn em { font-style: normal; text-decoration: underline; }
+  /* Short screens (phone in landscape): drop the intro line, keep everything on one screen */
+  @media (max-height: 520px) {
+    #onboardGate .og-lead { display: none; }
+    #onboardGate .og-head { padding: 8px 14px; }
+    #onboardGate .og-head img { width: 40px; height: 40px; }
+    #onboardGate .og-body { padding: 10px 14px; gap: 10px; }
   }
-  #onboardGate .qr-box {
-    padding: 14px;
-    background: #fff;
-    border-radius: 10px;
-    display: inline-flex;
-  }
-  #onboardGate .url {
-    font-size: clamp(13px, 1.8vw, 15px);
-    color: #7eb6d8;
-    word-break: break-all;
-    max-width: 90vw;
+  /* Portrait / narrow screens: stack steps above the QR */
+  @media (orientation: portrait), (max-width: 760px) {
+    #onboardGate .og-grid { grid-template-columns: 1fr; justify-items: center; gap: min(2vh, 16px); }
+    #onboardGate .og-steps { width: 100%; max-width: 720px; }
+    #onboardGate .og-steps span { font-size: clamp(13px, 3.6vw, 18px); }
+    #onboardGate .og-step-body strong { font-size: clamp(15px, 4.2vw, 20px); }
+    #onboardGate .og-body { padding: 12px 14px; gap: min(1.6vh, 12px); }
+    #onboardGate .og-steps { gap: 8px; }
+    #onboardGate .og-steps li { padding: 10px 12px; gap: 10px; }
+    #onboardGate .og-num { width: 30px; height: 30px; font-size: 15px; }
+    #onboardGate .og-warn { padding: 10px 12px; }
   }
   #displaySleep {
     display: none;
@@ -966,34 +1033,43 @@ body.loading-active
 <body class="loading-active">
 
 <div id="onboardGate" aria-live="polite">
-  <h1>Setup required</h1>
-  <p class="lead">Use your phone. This screen stays up until setup is finished or skipped.</p>
-  <ol class="steps">
-    <li>
-      <span class="num">1</span>
-      <div class="body">
-        <strong>Scan the QR code</strong>
-        <span>Open the camera app and scan the code below (or type the link under it).</span>
+  <div class="og-head">
+    <img id="onboardCrest" src="/theme-logo" alt="">
+    <h1>Setup required</h1>
+  </div>
+  <div class="og-body">
+    <p class="og-lead">Use your phone. This screen stays up until setup is finished or skipped.</p>
+    <div class="og-grid">
+      <ol class="og-steps">
+        <li>
+          <span class="og-num">1</span>
+          <div class="og-step-body">
+            <strong>Scan the QR code</strong>
+            <span>Open the camera app and scan the code (or type the link under it).</span>
+          </div>
+        </li>
+        <li>
+          <span class="og-num">2</span>
+          <div class="og-step-body">
+            <strong>Tap Advanced, then Continue</strong>
+            <span>Your phone may show a security warning because this is a local device address. That is normal. Tap <em>Advanced</em> → <em>Continue</em> / <em>Proceed</em> to open setup.</span>
+          </div>
+        </li>
+        <li>
+          <span class="og-num">3</span>
+          <div class="og-step-body">
+            <strong>Fill out onboarding</strong>
+            <span>Follow the steps on your phone. When you finish (or skip), this screen starts the normal dashboard by itself.</span>
+          </div>
+        </li>
+      </ol>
+      <div class="og-side">
+        <div class="og-qr-box" id="onboardQr"></div>
+        <div class="url" id="onboardUrl"></div>
       </div>
-    </li>
-    <li>
-      <span class="num">2</span>
-      <div class="body">
-        <strong>Tap Advanced, then Continue</strong>
-        <span>Your phone may show a security warning because this is a local device address. That is normal. Tap <em>Advanced</em> → <em>Continue</em> / <em>Proceed</em> to open setup.</span>
-      </div>
-    </li>
-    <li>
-      <span class="num">3</span>
-      <div class="body">
-        <strong>Fill out onboarding</strong>
-        <span>Follow the steps on your phone. When you finish (or skip), this room screen starts the normal dashboard by itself.</span>
-      </div>
-    </li>
-  </ol>
-  <p class="warn">Security warning on your phone? Click <em>Advanced</em> then <em>Continue / Proceed to site</em> — this is expected for a local squadron display.</p>
-  <div class="qr-box" id="onboardQr"></div>
-  <div class="url" id="onboardUrl"></div>
+    </div>
+    <p class="og-warn">Security warning on your phone? Tap <em>Advanced</em>, then <em>Continue / Proceed to site</em>. This is expected for a local squadron display.</p>
+  </div>
 </div>
 
 <div id="astroLoad" aria-hidden="true">
@@ -2515,28 +2591,64 @@ async function bootAfterLoading() {
     }
   }
 
-  function showGate(st) {
+  // QR size comes from the screen itself: as large as fits beside the steps in landscape,
+  // or above them in portrait, so it stays scannable on any TV, monitor or tablet.
+  function qrSize() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const landscape = w > h && w > 760;
+    return Math.max(120, Math.round(landscape ? Math.min(h * 0.5, w * 0.28) : Math.min(w * 0.5, h * 0.24)));
+  }
+  let gateUrl = '';
+  function drawGateQr() {
+    if (!gateUrl) return;
+    const box = document.getElementById('onboardQr');
+    if (!box) return;
+    if (typeof makeQr === 'function') {
+      makeQr('onboardQr', gateUrl, qrSize());
+    } else if (typeof QRCode !== 'undefined') {
+      box.innerHTML = '';
+      const tmp = document.createElement('div');
+      new QRCode(tmp, { text: gateUrl, width: qrSize(), height: qrSize() });
+      const canvas = tmp.querySelector('canvas');
+      const img = tmp.querySelector('img');
+      if (canvas) box.appendChild(canvas);
+      else if (img) box.appendChild(img);
+    }
+  }
+  let gateResizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (!gate.classList.contains('show')) return;
+    clearTimeout(gateResizeTimer);
+    gateResizeTimer = setTimeout(drawGateQr, 150);
+  });
+
+  // Same palette as the board: use the unit's saved theme and crest, falling back to RAF.
+  async function applyGateTheme() {
+    let theme = 'rafac';
+    try {
+      const d = await (await fetch('/api/data', { cache: 'no-store', credentials: 'same-origin' })).json();
+      if (d && d.theme) theme = d.theme;
+    } catch (e) { /* default theme */ }
+    if (typeof applyUnitTheme === 'function') applyUnitTheme(theme);
+    const crest = document.getElementById('onboardCrest');
+    if (crest && typeof applyUnitTheme !== 'function') crest.src = '/theme-logo?t=' + encodeURIComponent(theme);
+  }
+
+  async function showGate(st) {
     gate.classList.add('show');
     document.body.classList.remove('loading-active');
     const loadEl = document.getElementById('astroLoad');
     if (loadEl) loadEl.style.display = 'none';
-    const url = st.primaryUrl || (st.onboardingUrls && st.onboardingUrls[0]) || '';
+    gateUrl = st.primaryUrl || (st.onboardingUrls && st.onboardingUrls[0]) || '';
     const urlEl = document.getElementById('onboardUrl');
-    if (urlEl) urlEl.textContent = url || 'Open /onboarding on this network';
-    if (url && typeof makeQr === 'function') {
-      makeQr('onboardQr', url, 200);
-    } else if (url && typeof QRCode !== 'undefined') {
-      const box = document.getElementById('onboardQr');
-      if (box) {
-        box.innerHTML = '';
-        const tmp = document.createElement('div');
-        new QRCode(tmp, { text: url, width: 200, height: 200 });
-        const canvas = tmp.querySelector('canvas');
-        const img = tmp.querySelector('img');
-        if (canvas) box.appendChild(canvas);
-        else if (img) box.appendChild(img);
-      }
+    if (urlEl) urlEl.textContent = gateUrl || 'Open /onboarding on this network';
+    await applyGateTheme();
+    const crest = document.getElementById('onboardCrest');
+    if (crest) {
+      const t = document.body.getAttribute('data-theme') || 'rafac';
+      crest.src = '/theme-logo?t=' + encodeURIComponent(t);
     }
+    drawGateQr();
   }
 
   let st = await status();
@@ -2544,7 +2656,7 @@ async function bootAfterLoading() {
     bootAfterLoading();
     return;
   }
-  showGate(st || {});
+  await showGate(st || {});
   // Poll until complete/skip then start normal boot
   const timer = setInterval(async () => {
     st = await status();
