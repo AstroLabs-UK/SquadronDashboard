@@ -1,4 +1,6 @@
 const express = require('express');
+const fs = require('fs');
+const path = require('path');
 const { validateAward, presetList, resolveCategories } = require('../lib/points');
 
 // /points lets staff award a cadet a preset or custom number of points.
@@ -9,6 +11,18 @@ const { validateAward, presetList, resolveCategories } = require('../lib/points'
 module.exports = function pointsRoutes({ store, service, requireEditor, limiter }) {
   const router = express.Router();
   const guard = limiter || ((req, res, next) => next());
+
+  // The Apps Script that the sheet needs, for the onboarding "Copy setup script" button.
+  router.get('/api/points/setup-script', (req, res) => {
+    try {
+      const file = path.join(__dirname, '..', 'docs', 'points-apps-script.gs');
+      res.set('Content-Type', 'text/plain; charset=utf-8');
+      res.set('Cache-Control', 'no-store');
+      res.send(fs.readFileSync(file, 'utf8'));
+    } catch (e) {
+      res.status(500).send('setup script not found');
+    }
+  });
 
   router.get('/api/points/presets', requireEditor, (req, res) => res.json({ presets: presetList() }));
 

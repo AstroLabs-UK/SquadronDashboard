@@ -214,6 +214,11 @@ function createStore({ dir, defaults, legacyDir, snapDir }) {
     // URLs: blank (to switch a feature off) or a real http(s) address. Anything else -
     // javascript:, file://, a bare word - is ignored and the saved value is kept. This also
     // stops the server being pointed at file:// or other odd schemes when it fetches the sheet.
+    if (isStr(incoming.pointsWebhookUrl)) {
+      const v = incoming.pointsWebhookUrl.trim();
+      if (v === '' || /^https:\/\/[^\s]+$/i.test(v)) out.pointsWebhookUrl = v;
+    }
+    if (isStr(incoming.pointsWebhookSecret)) out.pointsWebhookSecret = incoming.pointsWebhookSecret.trim().slice(0, 200);
     for (const k of ['leaderboardCsvUrl', 'eventsSeeMoreUrl', 'errorReportUrl']) {
       if (isStr(incoming[k])) {
         const v = incoming[k].trim();
