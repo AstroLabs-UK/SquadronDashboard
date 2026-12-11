@@ -1171,13 +1171,36 @@
     <input id="lon" type="number" step="0.0001" inputmode="decimal">
   </div>
 </div>
-<label for="leaderboardCsvUrl">Leaderboard CSV</label>
-<input id="leaderboardCsvUrl" placeholder="Google Sheets → Publish to web → CSV" inputmode="url">
+<label for="leaderboardStorage">Points stored in</label>
+<select id="leaderboardStorage" onchange="onLeaderboardStorageChange()">
+  <option value="none">Not now</option>
+  <option value="sheet">Google Sheet</option>
+  <option value="device">This device only</option>
+</select>
+<div id="leaderboardSheetBox">
+  <label for="leaderboardCsvUrl">Leaderboard CSV</label>
+  <input id="leaderboardCsvUrl" placeholder="Google Sheets → Publish to web → CSV" inputmode="url">
+</div>
+<div id="rosterBox" hidden>
+  <label for="rosterText">Cadets (one per line: Name, Flight)</label>
+  <textarea id="rosterText" rows="8" placeholder="Jane Smith, Alpha&#10;Sam Jones, Bravo"></textarea>
+  <div class="actions"><button type="button" class="add" onclick="saveRoster()">Save cadet list</button></div>
+  <div id="rosterStatus" class="hint"></div>
+</div>
 <label class="check"><input type="checkbox" id="showFlightLeaderboard"> Show flight leaderboard</label>
 <label for="eventsSeeMoreUrl">Events QR link</label>
 <input id="eventsSeeMoreUrl" placeholder="Portal events page" inputmode="url">
 <label for="errorReportUrl">Error report link</label>
 <input id="errorReportUrl" placeholder="Optional form URL" inputmode="url">
+
+<h3 style="margin-top:18px">Backups and restore</h3>
+<p class="hint">Backups run every day at the time set in onboarding. Restoring replaces this device's points and settings. Your secrets are kept, and copies of what was replaced are saved on the device.</p>
+<div class="actions">
+  <button type="button" class="add" onclick="backupNow()">Back up now</button>
+  <button type="button" onclick="findBackups()">Find backups to restore</button>
+</div>
+<div id="backupStatus" class="hint"></div>
+<div id="backupList"></div>
 <div class="grid cols-2">
   <div>
     <label for="autoShutdownMinutes">Screen off after (minutes)</label>
@@ -2809,7 +2832,8 @@ function collectPayload() {
       lat: parseFloat(document.getElementById('lat').value),
       lon: parseFloat(document.getElementById('lon').value)
     },
-    leaderboardCsvUrl: document.getElementById('leaderboardCsvUrl').value,
+    leaderboardStorage: document.getElementById('leaderboardStorage').value,
+    leaderboardCsvUrl: document.getElementById('leaderboardStorage').value === 'sheet' ? document.getElementById('leaderboardCsvUrl').value : '',
     showFlightLeaderboard: !!document.getElementById('showFlightLeaderboard').checked,
     eventsSeeMoreUrl: document.getElementById('eventsSeeMoreUrl').value,
     errorReportUrl: document.getElementById('errorReportUrl').value,
@@ -2959,6 +2983,95 @@ function bindThemeSelector() {
   });
 }
 
+function onLeaderboardStorageChange() {
+  const v = document.getElementById('leaderboardStorage').value;
+  document.getElementById('leaderboardSheetBox').hidden = v !== 'sheet';
+  document.getElementById('rosterBox').hidden = v !== 'device';
+  if (v === 'device') loadRoster();
+}
+
+async function loadRoster() {
+  const st = document.getElementById('rosterStatus');
+  try {
+    const r = await editorFetch('/api/points/roster', { cache: 'no-store' });
+    const j = await r.json();
+    document.getElementById('rosterText').value = (j.cadets || []).map(c => c.flight ? c.name + ', ' + c.flight : c.name).join('\n');
+    st.textContent = '';
+  } catch (e) { st.textContent = 'Could not load the cadet list.'; }
+}
+
+async function saveRoster() {
+  const st = document.getElementById('rosterStatus');
+  st.textContent = 'Saving…';
+  try {
+    const r = await editorFetch('/api/points/roster', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify({ text: document.getElementById('rosterText').value })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || 'Save failed');
+    st.textContent = 'Saved ' + j.count + ' cadets.';
+  } catch (e) { st.textContent = 'Failed: ' + (e.message || e); }
+}
+
+function setBackupStatus(msg, bad) {
+  const el = document.getElementById('backupStatus');
+  el.textContent = msg; el.style.color = bad ? 'var(--raf-red)' : '';
+}
+
+async function backupNow() {
+  setBackupStatus('Backing up…');
+  try {
+    const r = await editorFetch('/api/backup/run', { method: 'POST', credentials: 'same-origin' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Backup failed');
+    const failed = Object.entries((j.lastRun && j.lastRun.results) || {}).filter(([, v]) => v && v.ok === false);
+    if (j.ok) setBackupStatus('Backup complete.');
+    else setBackupStatus('Backup finished with problems: ' + failed.map(([k, v]) => k + ' (' + (v.error || 'failed') + ')').join(', '), true);
+  } catch (e) { setBackupStatus('Failed: ' + (e.message || e), true); }
+}
+
+async function findBackups() {
+  setBackupStatus('Looking for backups…');
+  const list = document.getElementById('backupList');
+  list.textContent = '';
+  try {
+    const r = await editorFetch('/api/backup/archives', { cache: 'no-store', credentials: 'same-origin' });
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || 'Could not list backups');
+    const errs = Object.entries(j.errors || {}).map(([k, v]) => k + ': ' + v);
+    setBackupStatus(j.archives.length ? 'Choose a backup to restore.' : 'No backups found.' + (errs.length ? ' Problems: ' + errs.join('; ') : ''), !!errs.length && !j.archives.length);
+    for (const a of j.archives) {
+      const row = document.createElement('div');
+      row.className = 'actions';
+      row.style.alignItems = 'center';
+      const label = document.createElement('span');
+      const where = a.source === 'drive' ? 'Google Drive' : 'R2 ' + a.bucket;
+      label.textContent = a.name + ' · ' + where + ' · ' + new Date(a.modified).toLocaleString('en-GB');
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'danger'; btn.textContent = 'Restore';
+      btn.onclick = () => restoreBackup(a);
+      row.append(label, btn);
+      list.appendChild(row);
+    }
+  } catch (e) { setBackupStatus('Failed: ' + (e.message || e), true); }
+}
+
+async function restoreBackup(a) {
+  const typed = window.prompt('This replaces the points and settings on this device with "' + a.name + '". Your secrets are kept. Type RESTORE to continue.');
+  if (typed !== 'RESTORE') { setBackupStatus('Restore cancelled.'); return; }
+  setBackupStatus('Restoring…');
+  try {
+    const r = await editorFetch('/api/backup/restore', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+      body: JSON.stringify({ confirm: 'RESTORE', source: a.source, bucket: a.bucket, key: a.key, id: a.id })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error(j.error || 'Restore failed');
+    setBackupStatus(j.message || 'Restored. Restart the dashboard.');
+  } catch (e) { setBackupStatus('Restore failed: ' + (e.message || e), true); }
+}
+
 async function load() {
   loadOk = false;
   data = await (await fetch('/api/data', { cache: 'no-store' })).json();
@@ -2967,6 +3080,8 @@ async function load() {
   document.getElementById('lat').value = data.location.lat;
   document.getElementById('lon').value = data.location.lon;
   document.getElementById('leaderboardCsvUrl').value = data.leaderboardCsvUrl || '';
+  document.getElementById('leaderboardStorage').value = data.leaderboardStorage || (data.leaderboardCsvUrl ? 'sheet' : 'none');
+  onLeaderboardStorageChange();
   document.getElementById('showFlightLeaderboard').checked = !!data.showFlightLeaderboard;
   document.getElementById('eventsSeeMoreUrl').value = data.eventsSeeMoreUrl || '';
   document.getElementById('errorReportUrl').value = data.errorReportUrl || '';

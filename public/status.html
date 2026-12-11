@@ -263,7 +263,7 @@ async function refreshStatus() {
     document.getElementById('sysUptime').textContent = sys.osUptimeSeconds == null ? 'Not available' : formatUptime(sys.osUptimeSeconds);
 
     document.getElementById('dataJson').innerHTML = dot(data.dataJson || 'OFFLINE');
-    document.getElementById('dataBackup').innerHTML = dot(data.dataBackup || 'WARNING');
+    document.getElementById('dataBackup').innerHTML = dot(data.dataBackup || 'WARNING') + (data.dataBackupText ? '<div class="hint">' + String(data.dataBackupText).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c])) + '</div>' : '');
 
     document.getElementById('editorPin').innerHTML = dot(data.editorPin || 'WARNING');
 

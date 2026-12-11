@@ -75,6 +75,30 @@ module.exports = function backupRoutes({ dataDir, backups, requireEditor, limite
     res.json({ ok: true });
   });
 
+  // Lists archives in R2 and Drive so one can be restored.
+  router.get('/api/backup/archives', requireEditor, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const r = await backups.listArchives();
+      res.json({ ok: true, archives: r.archives.map(a => ({ source: a.source, bucket: a.bucket, key: a.key, id: a.id, name: a.name, modified: a.modified })), errors: r.errors });
+    } catch (e) {
+      res.status(500).json({ ok: false, error: String(e && e.message ? e.message : e) });
+    }
+  });
+
+  // Restores one archive. Needs confirm: 'RESTORE' so a stray click cannot overwrite points.
+  router.post('/api/backup/restore', requireEditor, guard, async (req, res) => {
+    const b = req.body || {};
+    if (b.confirm !== 'RESTORE') return res.status(400).json({ ok: false, error: 'Type RESTORE to confirm' });
+    if (b.source !== 'r2' && b.source !== 'drive') return res.status(400).json({ ok: false, error: 'Unknown place' });
+    try {
+      const r = await backups.restoreFrom({ source: b.source, bucket: String(b.bucket || ''), key: String(b.key || ''), id: String(b.id || '') });
+      res.json({ ok: true, ...r, message: 'Restored. Restart the dashboard so it loads the restored points.' });
+    } catch (e) {
+      res.status(502).json({ ok: false, error: String(e && e.message ? e.message : e) });
+    }
+  });
+
   router.get('/api/backup/status', requireEditor, (req, res) => {
     res.set('Cache-Control', 'no-store');
     res.json({ lastRun: backups.status() || null });
